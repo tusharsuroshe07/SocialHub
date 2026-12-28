@@ -40,4 +40,4 @@ jobs:
         run: npm run lint
 
       - name: Unit tests (Vitest)
-        run: npx vitest run --passWithNoTests
+        run: npx vitest run

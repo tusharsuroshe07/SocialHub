@@ -6,12 +6,15 @@ import {
   Camera,
   Compass,
   Home,
+  LogOut,
   PlusSquare,
   Search,
   Settings,
   User,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { Button } from "@/components/ui/button";
+import { signOutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
 
 interface AppSidebarProps {
@@ -90,7 +93,23 @@ export function AppSidebar({ username }: AppSidebarProps) {
       </nav>
 
       <div className="mt-auto space-y-1">
+        {username ? (
+          <p className="hidden truncate px-3 pb-1 text-xs text-muted-foreground lg:block">
+            @{username}
+          </p>
+        ) : null}
         <ThemeToggle showLabel />
+        <form action={signOutAction}>
+          <Button
+            type="submit"
+            variant="ghost"
+            aria-label="Sign out"
+            className="h-auto w-full justify-center gap-3 px-3 py-2.5 text-[15px] font-normal text-foreground/85 hover:text-destructive lg:justify-start"
+          >
+            <LogOut className="size-5 shrink-0" />
+            <span className="hidden lg:inline">Log out</span>
+          </Button>
+        </form>
       </div>
     </aside>
   );
