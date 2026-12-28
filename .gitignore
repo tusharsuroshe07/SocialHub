@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# generated prisma client
+/src/generated/prisma
+
 # next.js
 /.next/
 /out/
