@@ -12,6 +12,11 @@ interface FollowButtonProps {
   onFollowChange?: (following: boolean, followerCount: number) => void;
 }
 
+/**
+ * Optimistic Follow/Following toggle:
+ * Flips the button state immediately on click, calls the Server Action in a
+ * transition, and rolls back with a toast if PostgreSQL rejects the change.
+ */
 export function FollowButton({
   targetUserId,
   initialFollowing,
@@ -23,12 +28,12 @@ export function FollowButton({
 
   function handleClick() {
     const previous = following;
-    const optimistic = !previous;
-    setFollowing(optimistic);
+    setFollowing(!previous);
 
     startTransition(async () => {
       const result = await toggleFollow(targetUserId);
       if (!result.ok) {
+        // Roll back optimistic state if the server action failed.
         setFollowing(previous);
         toast.error(result.error);
         return;

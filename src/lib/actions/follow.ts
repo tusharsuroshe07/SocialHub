@@ -5,6 +5,11 @@ import { requireUser } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
 
+/**
+ * Toggles the Follow relationship between the signed-in user and `targetUserId`.
+ * Enforces self-follow prevention on the server and returns the updated follower count
+ * so optimistic UI buttons stay in sync with PostgreSQL.
+ */
 export async function toggleFollow(
   targetUserId: string
 ): Promise<ActionResult<{ following: boolean; followerCount: number }>> {
@@ -23,6 +28,7 @@ export async function toggleFollow(
     return fail("User not found.");
   }
 
+  // Composite primary key lookup (`followerId_followingId`).
   const existing = await prisma.follow.findUnique({
     where: {
       followerId_followingId: {

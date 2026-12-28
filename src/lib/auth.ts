@@ -13,6 +13,10 @@ import { prisma } from "@/lib/prisma";
 import { buildUniqueUsernameCandidate } from "@/lib/username";
 import { loginSchema } from "@/lib/validations/auth";
 
+/**
+ * Generates a collision-free `@username` for first-time OAuth users by checking
+ * PostgreSQL and appending a short random numeric suffix if the base is taken.
+ */
 async function generateAvailableUsername(seed: string): Promise<string> {
   const base = buildUniqueUsernameCandidate(seed);
   const existingBase = await prisma.user.findUnique({
@@ -34,8 +38,14 @@ async function generateAvailableUsername(seed: string): Promise<string> {
   return buildUniqueUsernameCandidate("user", crypto.randomBytes(3).toString("hex"));
 }
 
+/**
+ * Wraps Auth.js's PrismaAdapter so every OAuth signup receives a required unique
+ * `username` at insert time (since Google/GitHub don't provide a Social Hub handle).
+ */
 function createSocialHubAdapter(): Adapter {
-  const baseAdapter = PrismaAdapter(prisma as unknown as Parameters<typeof PrismaAdapter>[0]);
+  const baseAdapter = PrismaAdapter(
+    prisma as unknown as Parameters<typeof PrismaAdapter>[0]
+  );
 
   return {
     ...baseAdapter,
@@ -72,6 +82,7 @@ const providers: NextAuthConfig["providers"] = [
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
     },
+    /** Validates email/password against the bcrypt hash stored in PostgreSQL. */
     async authorize(credentials) {
       const parsed = loginSchema.safeParse(credentials);
       if (!parsed.success) return null;
@@ -104,12 +115,13 @@ const providers: NextAuthConfig["providers"] = [
   }),
 ];
 
+// OAuth providers are enabled only when their client ID/secret exist in .env.
 if (enabled.google) {
   providers.push(
     Google({
       clientId: process.env.AUTH_GOOGLE_ID,
       clientSecret: process.env.AUTH_GOOGLE_SECRET,
-      // Safe default: do NOT enable allowDangerousEmailAccountLinking
+      // Keep default OAuthAccountNotLinked safety: never auto-link unverified emails.
     })
   );
 }
@@ -119,7 +131,7 @@ if (enabled.github) {
     GitHub({
       clientId: process.env.AUTH_GITHUB_ID,
       clientSecret: process.env.AUTH_GITHUB_SECRET,
-      // Safe default: do NOT enable allowDangerousEmailAccountLinking
+      // Keep default OAuthAccountNotLinked safety: never auto-link unverified emails.
     })
   );
 }
@@ -137,6 +149,11 @@ export interface AuthenticatedUser {
   image: string | null;
 }
 
+/**
+ * Server-side auth guard for Server Components and Server Actions.
+ * Always re-reads the user row from PostgreSQL so profile edits (username, avatar)
+ * take effect immediately even before the JWT refreshes.
+ */
 export async function requireUser(): Promise<AuthenticatedUser> {
   const session = await auth();
   const userId = session?.user?.id;

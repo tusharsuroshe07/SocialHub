@@ -30,6 +30,10 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 
 const MB = 1024 * 1024;
 
+/**
+ * Reusable direct-to-Cloudinary uploader used for both avatars and posts.
+ * Flow: client MIME/size check -> POST /api/uploads/sign -> direct POST to Cloudinary -> returns URL + public_id.
+ */
 export function MediaUploader({
   purpose,
   value,

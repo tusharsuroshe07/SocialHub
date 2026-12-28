@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { searchUsers } from "@/lib/queries/users";
 
+/**
+ * GET /api/users/search?q=<query>
+ * Protected endpoint powering the debounced user search page.
+ */
 export async function GET(request: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {

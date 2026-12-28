@@ -7,6 +7,7 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result
 import { prisma } from "@/lib/prisma";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
 
+/** Extracts conflicting column names from a Prisma unique constraint error (P2002). */
 function getPrismaUniqueTargets(error: unknown): string[] | null {
   if (
     typeof error === "object" &&
@@ -26,6 +27,13 @@ function getPrismaUniqueTargets(error: unknown): string[] | null {
   return null;
 }
 
+/**
+ * Registers a new Credentials user:
+ * 1. Validates & normalizes input (lowercase email/username) with Zod
+ * 2. Checks for duplicate email/username (returning friendly per-field errors)
+ * 3. Hashes password with bcrypt (cost 10) and inserts user into PostgreSQL
+ * 4. Automatically signs the new user in via Auth.js
+ */
 export async function registerUser(
   input: unknown
 ): Promise<ActionResult<{ id: string }>> {
@@ -36,6 +44,7 @@ export async function registerUser(
 
   const { name, username, email, password } = parsed.data;
 
+  // Fetch up to 2 rows so we report BOTH email and username conflicts at once if different users own them.
   const existing = await prisma.user.findMany({
     where: {
       OR: [
@@ -73,6 +82,7 @@ export async function registerUser(
     });
     createdId = created.id;
   } catch (error) {
+    // Handle race conditions where another request inserted the same email/username between check and create.
     const targets = getPrismaUniqueTargets(error);
     if (targets !== null) {
       const fieldErrors: Record<string, string[]> = {};
@@ -101,6 +111,7 @@ export async function registerUser(
   return ok({ id: createdId });
 }
 
+/** Authenticates an existing user via email and password using Auth.js Credentials. */
 export async function loginUser(input: unknown): Promise<ActionResult<null>> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
@@ -122,6 +133,7 @@ export async function loginUser(input: unknown): Promise<ActionResult<null>> {
   }
 }
 
+/** Ends the current session and redirects back to the login page. */
 export async function signOutAction(): Promise<void> {
   await signOut({ redirectTo: "/login" });
 }

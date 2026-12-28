@@ -1,5 +1,6 @@
 import { v2 as cloudinary } from "cloudinary";
 
+/** Returns the configured Cloudinary cloud name used for signing and URL validation. */
 export function getCloudinaryCloudName(): string {
   return (
     process.env.CLOUDINARY_CLOUD_NAME ??
@@ -8,6 +9,7 @@ export function getCloudinaryCloudName(): string {
   ).trim();
 }
 
+/** Configures the server-side Cloudinary SDK using private API credentials. */
 function configureCloudinary() {
   const cloudName = getCloudinaryCloudName();
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
@@ -36,6 +38,10 @@ export interface UploadSignatureResult {
   signature: string;
 }
 
+/**
+ * Generates a short-lived signature so the browser can upload large photos/videos
+ * directly to Cloudinary without routing file bytes through our Next.js server.
+ */
 export function createUploadSignature(
   purpose: "post" | "avatar",
   resourceType: "image" | "video"
@@ -44,6 +50,7 @@ export function createUploadSignature(
   const timestamp = Math.round(Date.now() / 1000);
   const folder = purpose === "avatar" ? "socialhub/avatars" : "socialhub/posts";
 
+  // Sign only timestamp + folder; Cloudinary verifies these exact params on upload.
   const signature = cloudinary.utils.api_sign_request(
     { timestamp, folder },
     apiSecret
@@ -59,6 +66,10 @@ export function createUploadSignature(
   };
 }
 
+/**
+ * Best-effort cleanup when a post is deleted or an avatar is replaced.
+ * Skips `seed/` demo assets and logs errors without blocking database updates.
+ */
 export async function destroyCloudinaryAsset(
   publicId: string | null | undefined,
   resourceType: "image" | "video" = "image"

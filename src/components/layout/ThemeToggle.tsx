@@ -11,8 +11,11 @@ interface ThemeToggleProps {
   className?: string;
 }
 
+// No-op subscriber used with useSyncExternalStore to detect client hydration
+// without triggering React 19's set-state-in-effect lint warning.
 const emptySubscribe = () => () => {};
 
+/** Switches between light and dark themes using next-themes. */
 export function ThemeToggle({ showLabel = false, className }: ThemeToggleProps) {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = React.useSyncExternalStore(

@@ -1,5 +1,8 @@
 import { prisma } from "@/lib/prisma";
 
+// Note: None of these queries select `passwordHash` or `email`, keeping private
+// account fields strictly off public pages and API responses.
+
 export interface PublicUserCard {
   id: string;
   username: string;
@@ -24,6 +27,10 @@ export interface ProfileSummary {
   isOwner: boolean;
 }
 
+/**
+ * Loads a profile header with aggregate counts (posts, followers, following)
+ * and whether the current viewer follows this account.
+ */
 export async function getProfileByUsername(
   username: string,
   viewerId: string
@@ -47,6 +54,7 @@ export async function getProfileByUsername(
           following: true,
         },
       },
+      // Filter followers to the current viewer to compute `isFollowing` in one query.
       followers: {
         where: { followerId: viewerId },
         select: { followerId: true },
@@ -72,6 +80,7 @@ export async function getProfileByUsername(
   };
 }
 
+/** Returns accounts the viewer does not follow yet, ordered by follower count. */
 export async function getSuggestedUsers(
   viewerId: string,
   limit = 5
@@ -101,6 +110,7 @@ export async function getSuggestedUsers(
   }));
 }
 
+/** Case-insensitive search across usernames and display names (capped at 20 results). */
 export async function searchUsers(
   query: string,
   viewerId: string,

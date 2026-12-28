@@ -2,8 +2,14 @@ import type { NextAuthConfig } from "next-auth";
 
 const PUBLIC_AUTH_PATHS = new Set(["/login", "/register"]);
 
+/**
+ * Shared Auth.js config kept free of Prisma/Node-only imports so `src/proxy.ts`
+ * can enforce route protection cleanly without pulling in the database client.
+ */
 export const authConfig = {
+  // Trust host header for Docker containers and reverse-proxy deployments (e.g. Vercel).
   trustHost: true,
+  // JWT strategy is required for the Credentials provider in Auth.js v5.
   session: {
     strategy: "jwt",
   },
@@ -12,6 +18,11 @@ export const authConfig = {
   },
   providers: [],
   callbacks: {
+    /**
+     * Runs on every matched request via `proxy.ts`:
+     * - Redirects already signed-in users away from /login and /register to /
+     * - Blocks unauthenticated access to all other app routes (sends to /login)
+     */
     authorized({ auth, request: { nextUrl } }) {
       const isLoggedIn = Boolean(auth?.user);
       const isAuthPage = PUBLIC_AUTH_PATHS.has(nextUrl.pathname);
@@ -25,6 +36,7 @@ export const authConfig = {
 
       return isLoggedIn;
     },
+    /** Copies custom fields (`id`, `username`) from user -> JWT token on sign-in. */
     jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
@@ -43,6 +55,7 @@ export const authConfig = {
       }
       return token;
     },
+    /** Exposes `id` and `username` from the JWT token on `session.user`. */
     session({ session, token }) {
       if (session.user) {
         session.user.id = typeof token.id === "string" ? token.id : "";

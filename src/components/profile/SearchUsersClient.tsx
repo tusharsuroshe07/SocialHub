@@ -13,6 +13,11 @@ interface SearchUsersClientProps {
   initialSuggested: PublicUserCard[];
 }
 
+/**
+ * Client search view with 250ms debouncing and request cancellation (AbortController).
+ * Tracks `resolvedQuery` so we show a spinner instead of flashing "No users found"
+ * while a request is still debouncing or in flight.
+ */
 export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) {
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<PublicUserCard[]>([]);

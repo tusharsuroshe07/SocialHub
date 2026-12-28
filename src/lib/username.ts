@@ -1,6 +1,13 @@
+/** Allowed usernames: 3–24 chars using lowercase letters, digits, or underscores. */
 export const USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
 
+/**
+ * Turns a free-form seed (like an email or OAuth display name) into a valid
+ * username slug that always satisfies USERNAME_REGEX (3–24 chars).
+ * Pass `suffix` when resolving collisions against existing usernames.
+ */
 export function buildUniqueUsernameCandidate(seed: string, suffix?: string): string {
+  // Drop email domain so "maya.patel@gmail.com" starts from "maya.patel".
   const localPart = seed.includes("@") ? seed.split("@")[0] : seed;
   let base = localPart
     .toLowerCase()
@@ -11,6 +18,7 @@ export function buildUniqueUsernameCandidate(seed: string, suffix?: string): str
     base = "user";
   }
 
+  // Reserve room for `_<suffix>` so the final username never exceeds 24 chars.
   if (suffix) {
     const cleanSuffix = suffix.toLowerCase().replace(/[^a-z0-9]/g, "");
     if (cleanSuffix) {
@@ -25,5 +33,6 @@ export function buildUniqueUsernameCandidate(seed: string, suffix?: string): str
     return trimmed;
   }
 
+  // Pad ultra-short handles (e.g. "a" -> "axx") to meet the 3-char minimum.
   return trimmed.padEnd(3, "x");
 }

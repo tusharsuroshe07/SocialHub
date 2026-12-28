@@ -3,6 +3,11 @@ import { auth } from "@/lib/auth";
 import { createUploadSignature } from "@/lib/cloudinary";
 import { uploadSignSchema } from "@/lib/validations/upload";
 
+/**
+ * POST /api/uploads/sign
+ * Returns a short-lived Cloudinary upload signature for the signed-in user.
+ * Validates purpose/resourceType so video uploads are blocked for avatars.
+ */
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
