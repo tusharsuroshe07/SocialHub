@@ -1,0 +1,135 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Loader2, Search, Users } from "lucide-react";
+import { FollowButton } from "@/components/profile/FollowButton";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { Input } from "@/components/ui/input";
+import type { PublicUserCard } from "@/lib/queries/users";
+
+interface SearchUsersClientProps {
+  initialSuggested: PublicUserCard[];
+}
+
+export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) {
+  const [query, setQuery] = React.useState("");
+  const [results, setResults] = React.useState<PublicUserCard[]>([]);
+  const [loading, setLoading] = React.useState(false);
+
+  const trimmed = query.trim();
+
+  React.useEffect(() => {
+    if (!trimmed) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(
+          `/api/users/search?q=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { users: PublicUserCard[] };
+        setResults(data.users);
+      } catch (error) {
+        if ((error as Error).name !== "AbortError") {
+          console.error("Search failed:", error);
+        }
+      } finally {
+        setLoading(false);
+      }
+    }, 250);
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [trimmed]);
+
+  const displayedUsers = trimmed ? results : initialSuggested;
+  const showSpinner = Boolean(trimmed) && loading;
+
+  return (
+    <div className="mx-auto max-w-xl space-y-6">
+      <div className="space-y-2">
+        <h1 className="text-xl font-semibold">Search</h1>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by username or name..."
+            className="pl-9"
+            aria-label="Search users"
+          />
+          {showSpinner ? (
+            <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          ) : null}
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          {trimmed ? "Results" : "Suggested accounts"}
+        </h2>
+
+        {displayedUsers.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No users found"
+            description={
+              trimmed
+                ? `No accounts matched "${trimmed}".`
+                : "You're already following everyone on Pulse!"
+            }
+          />
+        ) : (
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {displayedUsers.map((user) => (
+              <li
+                key={user.id}
+                className="flex items-center justify-between gap-3 p-3.5"
+              >
+                <Link
+                  href={`/u/${user.username}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <UserAvatar
+                    src={user.image}
+                    name={user.name}
+                    username={user.username}
+                    size="md"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold">
+                      {user.username}
+                    </p>
+                    {user.name ? (
+                      <p className="truncate text-xs text-muted-foreground">
+                        {user.name}
+                      </p>
+                    ) : null}
+                  </div>
+                </Link>
+
+                {!user.isSelf ? (
+                  <FollowButton
+                    targetUserId={user.id}
+                    initialFollowing={user.isFollowing}
+                    size="sm"
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

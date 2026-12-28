@@ -1,7 +1,15 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { FollowButton } from "@/components/profile/FollowButton";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { getSuggestedUsers } from "@/lib/queries/users";
 
-export function SuggestedRail() {
+interface SuggestedRailProps {
+  viewerId: string;
+}
+
+export async function SuggestedRail({ viewerId }: SuggestedRailProps) {
+  const suggested = await getSuggestedUsers(viewerId, 5);
+
   return (
     <aside className="hidden w-[300px] shrink-0 xl:block">
       <div className="sticky top-8 space-y-4">
@@ -10,23 +18,54 @@ export function SuggestedRail() {
             Suggested for you
           </h2>
           <Link
-            href="/explore"
+            href="/search"
             className="text-xs font-semibold text-foreground hover:text-muted-foreground"
           >
-            Explore
+            See all
           </Link>
         </div>
 
-        <div className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2 font-medium text-foreground">
-            <Sparkles className="size-4" />
-            <span>Coming in Milestone 4</span>
+        {suggested.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground">
+            You&apos;re all caught up—no new accounts to suggest right now.
           </div>
-          <p className="mt-1 text-xs leading-relaxed">
-            Suggested accounts will appear here once Neon PostgreSQL, Auth.js,
-            and the Follow graph are wired up.
-          </p>
-        </div>
+        ) : (
+          <ul className="space-y-3">
+            {suggested.map((user) => (
+              <li
+                key={user.id}
+                className="flex items-center justify-between gap-3"
+              >
+                <Link
+                  href={`/u/${user.username}`}
+                  className="flex min-w-0 flex-1 items-center gap-3"
+                >
+                  <UserAvatar
+                    src={user.image}
+                    name={user.name}
+                    username={user.username}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold leading-tight">
+                      {user.username}
+                    </p>
+                    {user.name ? (
+                      <p className="truncate text-xs text-muted-foreground">
+                        {user.name}
+                      </p>
+                    ) : null}
+                  </div>
+                </Link>
+                <FollowButton
+                  targetUserId={user.id}
+                  initialFollowing={false}
+                  size="sm"
+                />
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </aside>
   );
