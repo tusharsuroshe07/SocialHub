@@ -1,4 +1,4 @@
-# Pulse
+# Social Hub
 
 An Instagram-style visual social media app built step by step with **Next.js (App Router)**, **TypeScript**, **Tailwind CSS**, **shadcn/ui**, **Neon PostgreSQL**, **Prisma 7**, **Auth.js v5**, **Cloudinary**, **Zod**, **React Hook Form**, **Vitest**, and **Docker**.
 

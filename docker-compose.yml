@@ -2,19 +2,19 @@ services:
   # Optional offline local PostgreSQL (run with: docker compose --profile local-db up -d db)
   db:
     image: postgres:16-alpine
-    container_name: pulse-db
+    container_name: socialhub-db
     profiles: ["local-db"]
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespassword
-      POSTGRES_DB: pulse
+      POSTGRES_DB: socialhub
     ports:
       - "5432:5432"
     volumes:
-      - pulse_pgdata:/var/lib/postgresql/data
+      - socialhub_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d pulse"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d socialhub"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,7 +25,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: pulse-app
+    container_name: socialhub-app
     profiles: ["prod"]
     restart: unless-stopped
     env_file:
@@ -34,4 +34,4 @@ services:
       - "3000:3000"
 
 volumes:
-  pulse_pgdata:
+  socialhub_pgdata:

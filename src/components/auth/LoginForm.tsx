@@ -64,7 +64,7 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
   return (
     <Card>
       <CardHeader className="pb-4 text-center">
-        <CardTitle className="text-lg">Sign in to Pulse</CardTitle>
+        <CardTitle className="text-lg">Sign in to Social Hub</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>

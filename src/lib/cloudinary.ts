@@ -42,7 +42,7 @@ export function createUploadSignature(
 ): UploadSignatureResult {
   const { cloudName, apiKey, apiSecret } = configureCloudinary();
   const timestamp = Math.round(Date.now() / 1000);
-  const folder = purpose === "avatar" ? "pulse/avatars" : "pulse/posts";
+  const folder = purpose === "avatar" ? "socialhub/avatars" : "socialhub/posts";
 
   const signature = cloudinary.utils.api_sign_request(
     { timestamp, folder },

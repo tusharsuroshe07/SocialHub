@@ -64,11 +64,11 @@ export function AppSidebar({ username }: AppSidebarProps) {
       <Link
         href="/"
         className="mb-8 flex items-center gap-3 px-2.5 text-foreground"
-        aria-label="Pulse home"
+        aria-label="Social Hub home"
       >
         <Camera className="size-7 shrink-0" />
-        <span className="hidden text-2xl font-bold tracking-tight lg:inline">
-          Pulse
+        <span className="hidden text-xl font-bold tracking-tight lg:inline">
+          Social Hub
         </span>
       </Link>
 

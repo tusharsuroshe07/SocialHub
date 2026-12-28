@@ -7,7 +7,7 @@ export default function AuthLayout({
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 py-10">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Pulse</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Social Hub</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Photos and videos from people you follow.
           </p>

@@ -34,7 +34,7 @@ async function generateAvailableUsername(seed: string): Promise<string> {
   return buildUniqueUsernameCandidate("user", crypto.randomBytes(3).toString("hex"));
 }
 
-function createPulseAdapter(): Adapter {
+function createSocialHubAdapter(): Adapter {
   const baseAdapter = PrismaAdapter(prisma as unknown as Parameters<typeof PrismaAdapter>[0]);
 
   return {
@@ -126,7 +126,7 @@ if (enabled.github) {
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
-  adapter: createPulseAdapter(),
+  adapter: createSocialHubAdapter(),
   providers,
 });
 

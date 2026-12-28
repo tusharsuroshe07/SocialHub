@@ -16,8 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Pulse",
-    template: "%s · Pulse",
+    default: "Social Hub",
+    template: "%s · Social Hub",
   },
   description: "Share photos and videos with the people you follow.",
 };

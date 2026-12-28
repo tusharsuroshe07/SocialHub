@@ -86,7 +86,7 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
             description={
               trimmed
                 ? `No accounts matched "${trimmed}".`
-                : "You're already following everyone on Pulse!"
+                : "You're already following everyone on Social Hub!"
             }
           />
         ) : (
