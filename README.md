@@ -4,8 +4,6 @@ An Instagram-style visual social media app built step by step with **Next.js (Ap
 
 > **Design rule:** Strictly Instagram-style—every post requires a photo or video (`IMAGE | VIDEO`) with an optional caption (no text-only status posts or Facebook-style wall features).
 
----
-
 ## Tech Stack
 
 | Technology | Purpose |
@@ -20,18 +18,6 @@ An Instagram-style visual social media app built step by step with **Next.js (Ap
 | Zod + React Hook Form | Shared client/server validation with inline field errors |
 | Vitest | Unit tests for validations, username generation, and action guards |
 | Docker + GitHub Actions | Optional `local-db` / `prod` Compose profiles & CI checks (`typegen`, `tsc`, `lint`, `vitest`) |
-
----
-
-## Progress
-
-- [x] **Milestone 1** — Project setup, Tailwind v4, `shadcn/ui`, dark/light theme, responsive Instagram shell
-- [x] **Milestone 2** — Neon PostgreSQL, Prisma 7 schema & migration (`20261228085746_init`), idempotent seed, `docker-compose.yml`
-- [x] **Milestone 3** — Shared Zod validation, Vitest unit tests, Auth.js v5, `/login`, `/register`, `src/proxy.ts`
-- [x] **Milestone 4** — Direct signed Cloudinary uploads, `/u/[username]`, `/settings/profile`, `/search`, Follow graph, live Suggested rail
-- [x] **CI** — GitHub Actions workflow (`.github/workflows/ci.yml`)
-- [ ] **Milestone 5** — Media-first `/create` composer, Home Following feed, 3-column `/explore` grid, cursor pagination
-- [ ] **Milestone 6** — Optimistic likes & bookmarks, private Saved tab, split `/p/[id]` + comments CRUD, skeletons/error states, production `Dockerfile`
 
 ---
 
