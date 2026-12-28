@@ -16,7 +16,7 @@ interface SearchUsersClientProps {
 export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) {
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<PublicUserCard[]>([]);
-  const [loading, setLoading] = React.useState(false);
+  const [resolvedQuery, setResolvedQuery] = React.useState("");
 
   const trimmed = query.trim();
 
@@ -27,7 +27,6 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
 
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
-      setLoading(true);
       try {
         const res = await fetch(
           `/api/users/search?q=${encodeURIComponent(trimmed)}`,
@@ -36,12 +35,12 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
         if (!res.ok) return;
         const data = (await res.json()) as { users: PublicUserCard[] };
         setResults(data.users);
+        setResolvedQuery(trimmed);
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
           console.error("Search failed:", error);
+          setResolvedQuery(trimmed);
         }
-      } finally {
-        setLoading(false);
       }
     }, 250);
 
@@ -51,8 +50,8 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
     };
   }, [trimmed]);
 
+  const isSearching = Boolean(trimmed) && resolvedQuery !== trimmed;
   const displayedUsers = trimmed ? results : initialSuggested;
-  const showSpinner = Boolean(trimmed) && loading;
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -68,7 +67,7 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
             className="pl-9"
             aria-label="Search users"
           />
-          {showSpinner ? (
+          {isSearching ? (
             <Loader2 className="absolute right-3 top-1/2 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
           ) : null}
         </div>
@@ -79,7 +78,12 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
           {trimmed ? "Results" : "Suggested accounts"}
         </h2>
 
-        {displayedUsers.length === 0 ? (
+        {isSearching ? (
+          <div className="flex items-center justify-center rounded-xl border border-border px-6 py-10 text-sm text-muted-foreground">
+            <Loader2 className="mr-2 size-4 animate-spin" />
+            Searching accounts...
+          </div>
+        ) : displayedUsers.length === 0 ? (
           <EmptyState
             icon={Users}
             title="No users found"

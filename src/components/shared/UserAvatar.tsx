@@ -1,4 +1,6 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+"use client";
+
+import * as React from "react";
 import { cn } from "@/lib/utils";
 
 interface UserAvatarProps {
@@ -23,12 +25,29 @@ export function UserAvatar({
   size = "md",
   className,
 }: UserAvatarProps) {
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
   const fallback = (name?.trim()?.[0] ?? username[0] ?? "U").toUpperCase();
+  const showImage = Boolean(src) && src !== failedSrc;
 
   return (
-    <Avatar className={cn(sizeClasses[size], "border border-border", className)}>
-      {src ? <AvatarImage src={src} alt={`@${username}`} className="object-cover" /> : null}
-      <AvatarFallback className="font-semibold">{fallback}</AvatarFallback>
-    </Avatar>
+    <div
+      className={cn(
+        "relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted font-semibold text-muted-foreground select-none",
+        sizeClasses[size],
+        className
+      )}
+    >
+      {showImage ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src!}
+          alt={`@${username}`}
+          onError={() => setFailedSrc(src!)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <span>{fallback}</span>
+      )}
+    </div>
   );
 }
