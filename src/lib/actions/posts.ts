@@ -1,0 +1,98 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/auth";
+import { destroyCloudinaryAsset, getCloudinaryCloudName } from "@/lib/cloudinary";
+import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import { prisma } from "@/lib/prisma";
+import { createPostSchema } from "@/lib/validations/post";
+
+/**
+ * Creates a new visual post (photo or video REQUIRED; caption optional).
+ * Re-validates the Cloudinary URL against our configured cloud name on the server.
+ */
+export async function createPost(
+  input: unknown
+): Promise<ActionResult<{ id: string }>> {
+  const user = await requireUser();
+  const parsed = createPostSchema(getCloudinaryCloudName()).safeParse(input);
+
+  if (!parsed.success) {
+    return fail(
+      parsed.error.issues[0]?.message ?? "Please fix the highlighted fields.",
+      zodFieldErrors(parsed.error.issues)
+    );
+  }
+
+  try {
+    const post = await prisma.post.create({
+      data: {
+        authorId: user.id,
+        caption: parsed.data.caption ?? null,
+        mediaUrl: parsed.data.mediaUrl,
+        mediaPublicId: parsed.data.mediaPublicId,
+        mediaType: parsed.data.mediaType,
+      },
+      select: { id: true },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/explore");
+    revalidatePath(`/u/${user.username}`);
+
+    return ok({ id: post.id });
+  } catch (error) {
+    console.error("createPost failed:", error);
+    return fail("Could not publish post right now. Please try again.");
+  }
+}
+
+/**
+ * Deletes a post only if it belongs to the currently signed-in user.
+ * Removes the database row first, then runs best-effort Cloudinary cleanup.
+ */
+export async function deletePost(
+  postId: string
+): Promise<ActionResult<{ id: string }>> {
+  const user = await requireUser();
+  if (!postId) {
+    return fail("Post ID is required.");
+  }
+
+  const post = await prisma.post.findUnique({
+    where: { id: postId },
+    select: {
+      id: true,
+      authorId: true,
+      mediaPublicId: true,
+      mediaType: true,
+    },
+  });
+
+  if (!post) {
+    return fail("Post not found.");
+  }
+
+  // Server-side ownership check: never trust the UI alone to hide delete buttons.
+  if (post.authorId !== user.id) {
+    return fail("You can only delete your own posts.");
+  }
+
+  try {
+    await prisma.post.delete({ where: { id: post.id } });
+  } catch (error) {
+    console.error("deletePost failed:", error);
+    return fail("Could not delete post right now. Please try again.");
+  }
+
+  void destroyCloudinaryAsset(
+    post.mediaPublicId,
+    post.mediaType === "VIDEO" ? "video" : "image"
+  );
+
+  revalidatePath("/");
+  revalidatePath("/explore");
+  revalidatePath(`/u/${user.username}`);
+
+  return ok({ id: post.id });
+}
