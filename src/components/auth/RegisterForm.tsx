@@ -77,7 +77,7 @@ export function RegisterForm({ oauthProviders }: RegisterFormProps) {
             <Input
               id="name"
               autoComplete="name"
-              placeholder="Maya Patel"
+              placeholder="User Full Name"
               aria-invalid={Boolean(errors.name)}
               {...register("name")}
             />
@@ -91,7 +91,7 @@ export function RegisterForm({ oauthProviders }: RegisterFormProps) {
             <Input
               id="username"
               autoComplete="username"
-              placeholder="maya_lens"
+              placeholder="user_name"
               aria-invalid={Boolean(errors.username)}
               {...register("username")}
             />
@@ -106,7 +106,7 @@ export function RegisterForm({ oauthProviders }: RegisterFormProps) {
               id="email"
               type="email"
               autoComplete="email"
-              placeholder="maya@example.com"
+              placeholder="user@example.com"
               aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />

@@ -77,7 +77,7 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
               id="email"
               type="email"
               autoComplete="email"
-              placeholder="maya@pulse.demo"
+              placeholder="user@gmail.example"
               className={styles.inputFade}
               aria-invalid={Boolean(errors.email)}
               {...register("email")}
