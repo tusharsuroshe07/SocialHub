@@ -17,7 +17,7 @@ export default function GlobalError({
         <img
           src="/social-hub-logo.png"
           alt="Social Hub"
-          className="mb-6 h-24 w-auto rounded-2xl border border-white/10"
+          className="mb-6 h-24 w-auto rounded-xl object-contain"
         />
         <h2 className="text-xl font-semibold">Something went wrong</h2>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">

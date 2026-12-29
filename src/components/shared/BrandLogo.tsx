@@ -8,8 +8,8 @@ interface BrandLogoProps {
 
 /**
  * Reusable Social Hub brand component:
- * - `full`: displays the complete logo image (used on /login and /register)
- * - `compact`: rounded square icon + matching gradient wordmark (sidebar & mobile header)
+ * - `full`: borderless logo image (used on /login and /register)
+ * - `compact`: borderless circular icon + matching gradient wordmark (sidebar & mobile header)
  */
 export function BrandLogo({
   variant = "compact",
@@ -22,10 +22,7 @@ export function BrandLogo({
       <img
         src="/social-hub-logo.png"
         alt="Social Hub"
-        className={cn(
-          "mx-auto h-36 w-auto rounded-2xl border border-white/10 shadow-lg",
-          className
-        )}
+        className={cn("mx-auto h-36 w-auto rounded-xl object-contain", className)}
       />
     );
   }
@@ -36,7 +33,7 @@ export function BrandLogo({
       <img
         src="/social-hub-icon.png"
         alt="Social Hub"
-        className="size-8 shrink-0 rounded-lg border border-white/10 object-cover"
+        className="size-8 shrink-0 rounded-full object-cover"
       />
       <span
         className={cn(
