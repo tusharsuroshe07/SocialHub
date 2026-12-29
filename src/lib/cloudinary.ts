@@ -1,19 +1,22 @@
 import { v2 as cloudinary } from "cloudinary";
 
+function stripWrappingQuotes(value: string | undefined): string {
+  return (value ?? "").trim().replace(/^(['"])(.*)\1$/, "$2");
+}
+
 /** Returns the configured Cloudinary cloud name used for signing and URL validation. */
 export function getCloudinaryCloudName(): string {
-  return (
+  return stripWrappingQuotes(
     process.env.CLOUDINARY_CLOUD_NAME ??
-    process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME ??
-    ""
-  ).trim();
+      process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME
+  );
 }
 
 /** Configures the server-side Cloudinary SDK using private API credentials. */
 function configureCloudinary() {
   const cloudName = getCloudinaryCloudName();
-  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
-  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+  const apiKey = stripWrappingQuotes(process.env.CLOUDINARY_API_KEY);
+  const apiSecret = stripWrappingQuotes(process.env.CLOUDINARY_API_SECRET);
 
   if (!cloudName || !apiKey || !apiSecret) {
     throw new Error("Cloudinary environment variables are not fully configured.");

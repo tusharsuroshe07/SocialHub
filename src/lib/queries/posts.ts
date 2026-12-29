@@ -86,7 +86,7 @@ export async function getFollowingFeed(params: {
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostFeedItem>> {
-  const limit = Math.min(Math.max(params.limit ?? 10, 1), 30);
+  const limit = Math.min(Math.max(Math.floor(params.limit ?? 10), 1), 30);
 
   const followingRows = await prisma.follow.findMany({
     where: { followerId: params.viewerId },
@@ -168,7 +168,7 @@ export async function getExploreGrid(params: {
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostGridTile>> {
-  const limit = Math.min(Math.max(params.limit ?? 18, 1), 36);
+  const limit = Math.min(Math.max(Math.floor(params.limit ?? 18), 1), 36);
   const afterClause = cursorWhere(params.cursor);
 
   const rows = await prisma.post.findMany({
@@ -214,7 +214,7 @@ export async function getUserGridPosts(params: {
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostGridTile>> {
-  const limit = Math.min(Math.max(params.limit ?? 18, 1), 36);
+  const limit = Math.min(Math.max(Math.floor(params.limit ?? 18), 1), 36);
   const afterClause = cursorWhere(params.cursor);
 
   const rows = await prisma.post.findMany({

@@ -129,7 +129,11 @@ export async function loginUser(input: unknown): Promise<ActionResult<null>> {
     return ok(null);
   } catch (error) {
     if (error instanceof AuthError) {
-      return fail("Invalid email or password.");
+      if (error.type === "CredentialsSignin") {
+        return fail("Invalid email or password.");
+      }
+      console.error("loginUser AuthError:", error.type, error.message);
+      return fail("Unable to sign in right now. Please try again.");
     }
     throw error;
   }

@@ -30,7 +30,13 @@ export function ProfileGridTabs({
 }: ProfileGridTabsProps) {
   return (
     <Tabs defaultValue="posts" className="w-full">
-      <TabsList className="mx-auto mb-6 grid w-full max-w-xs grid-cols-2">
+      <TabsList
+        className={
+          isOwner
+            ? "mx-auto mb-6 grid w-full max-w-xs grid-cols-2"
+            : "mx-auto mb-6 grid w-full max-w-[160px] grid-cols-1"
+        }
+      >
         <TabsTrigger value="posts" className="gap-1.5">
           <Grid3X3 className="size-4" />
           Posts

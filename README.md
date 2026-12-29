@@ -102,6 +102,8 @@ Run the production app container with Docker:
 docker compose --profile prod up --build
 ```
 
+> **Docker note:** Keep values in `.env` **without** surrounding quotes when passing `--env-file .env` to `docker run` (e.g. `DATABASE_URL=postgresql://...`).
+
 **Seeded demo account:**
 - Email: `maya@pulse.demo`
 - Password: `Password123!`
