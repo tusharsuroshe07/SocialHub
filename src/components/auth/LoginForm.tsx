@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { OAuthButtons } from "@/components/auth/OAuthButtons";
+import styles from "@/components/auth/starfield-login.module.css";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -77,6 +78,7 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
               type="email"
               autoComplete="email"
               placeholder="maya@pulse.demo"
+              className={styles.inputFade}
               aria-invalid={Boolean(errors.email)}
               {...register("email")}
             />
@@ -92,6 +94,7 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
               type="password"
               autoComplete="current-password"
               placeholder="Enter your password"
+              className={styles.inputFade}
               aria-invalid={Boolean(errors.password)}
               {...register("password")}
             />
@@ -106,7 +109,11 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
             </p>
           ) : null}
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            className={`w-full ${styles.submitShine}`}
+            disabled={isSubmitting}
+          >
             {isSubmitting ? "Signing in..." : "Log in"}
           </Button>
         </form>
