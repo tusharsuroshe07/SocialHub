@@ -36,7 +36,7 @@ function getPrismaUniqueTargets(error: unknown): string[] | null {
  */
 export async function registerUser(
   input: unknown
-): Promise<ActionResult<{ id: string }>> {
+): Promise<ActionResult<{ id: string; signedIn: boolean }>> {
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) {
     return fail("Please fix the highlighted fields.", zodFieldErrors(parsed.error.issues));
@@ -98,17 +98,19 @@ export async function registerUser(
     return fail("Unable to create account right now. Please try again.");
   }
 
+  let signedIn = false;
   try {
     await signIn("credentials", {
       email,
       password,
       redirect: false,
     });
+    signedIn = true;
   } catch (error) {
     console.error("Auto sign-in after registration failed:", error);
   }
 
-  return ok({ id: createdId });
+  return ok({ id: createdId, signedIn });
 }
 
 /** Authenticates an existing user via email and password using Auth.js Credentials. */

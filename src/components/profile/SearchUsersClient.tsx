@@ -22,6 +22,7 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<PublicUserCard[]>([]);
   const [resolvedQuery, setResolvedQuery] = React.useState("");
+  const [searchError, setSearchError] = React.useState<string | null>(null);
 
   const trimmed = query.trim();
 
@@ -37,13 +38,21 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
           `/api/users/search?q=${encodeURIComponent(trimmed)}`,
           { signal: controller.signal }
         );
-        if (!res.ok) return;
+        if (!res.ok) {
+          setResults([]);
+          setSearchError("Could not search accounts right now.");
+          setResolvedQuery(trimmed);
+          return;
+        }
         const data = (await res.json()) as { users: PublicUserCard[] };
+        setSearchError(null);
         setResults(data.users);
         setResolvedQuery(trimmed);
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
           console.error("Search failed:", error);
+          setResults([]);
+          setSearchError("Could not search accounts right now.");
           setResolvedQuery(trimmed);
         }
       }
@@ -88,6 +97,10 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
             <Loader2 className="mr-2 size-4 animate-spin" />
             Searching accounts...
           </div>
+        ) : trimmed && searchError ? (
+          <p className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+            {searchError}
+          </p>
         ) : displayedUsers.length === 0 ? (
           <EmptyState
             icon={Users}

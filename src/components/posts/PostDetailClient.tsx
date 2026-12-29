@@ -1,0 +1,155 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { MessageCircle } from "lucide-react";
+import { CommentForm } from "@/components/comments/CommentForm";
+import { CommentList } from "@/components/comments/CommentList";
+import { BookmarkButton } from "@/components/posts/BookmarkButton";
+import { DeletePostButton } from "@/components/posts/DeletePostButton";
+import { LikeButton } from "@/components/posts/LikeButton";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import { formatRelativeTime } from "@/lib/format-time";
+import type { CommentDTO } from "@/lib/queries/comments";
+import type { PaginatedResult, PostFeedItem } from "@/lib/queries/posts";
+
+interface PostDetailClientProps {
+  post: PostFeedItem;
+  initialComments: PaginatedResult<CommentDTO>;
+}
+
+/**
+ * Instagram-style split desktop view for `/p/[id]`:
+ * Media fills the left panel; author header, caption, scrollable comments,
+ * Like/Bookmark toggles, and comment composer live on the right.
+ */
+export function PostDetailClient({
+  post,
+  initialComments,
+}: PostDetailClientProps) {
+  const router = useRouter();
+  const [likeCount, setLikeCount] = React.useState(post.likeCount);
+  const [comments, setComments] = React.useState(initialComments.items);
+  const [nextCursor, setNextCursor] = React.useState(initialComments.nextCursor);
+
+  function handlePostDeleted() {
+    router.push(`/u/${post.author.username}`);
+    router.refresh();
+  }
+
+  return (
+    <article className="mx-auto grid max-w-5xl overflow-hidden rounded-xl border border-border bg-card md:min-h-[540px] md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)]">
+      <div className="flex items-center justify-center bg-black">
+        {post.mediaType === "VIDEO" ? (
+          <video
+            src={post.mediaUrl}
+            controls
+            playsInline
+            className="max-h-[75vh] w-full bg-black object-contain"
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={post.mediaUrl}
+            alt={post.caption ?? `Post by @${post.author.username}`}
+            className="max-h-[75vh] w-full object-contain"
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col border-t border-border md:border-l md:border-t-0">
+        <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <Link
+            href={`/u/${post.author.username}`}
+            className="flex min-w-0 items-center gap-2.5"
+          >
+            <UserAvatar
+              src={post.author.image}
+              name={post.author.name}
+              username={post.author.username}
+              size="sm"
+            />
+            <span className="truncate text-sm font-semibold hover:opacity-80">
+              {post.author.username}
+            </span>
+          </Link>
+          {post.isOwner ? (
+            <DeletePostButton postId={post.id} onDeleted={handlePostDeleted} />
+          ) : null}
+        </header>
+
+        <div className="max-h-[420px] flex-1 space-y-4 overflow-y-auto px-4 py-4 md:max-h-[52vh]">
+          {post.caption ? (
+            <div className="flex items-start gap-2.5 text-sm">
+              <Link href={`/u/${post.author.username}`} className="shrink-0">
+                <UserAvatar
+                  src={post.author.image}
+                  name={post.author.name}
+                  username={post.author.username}
+                  size="sm"
+                />
+              </Link>
+              <div className="min-w-0 flex-1">
+                <p className="whitespace-pre-wrap break-words leading-snug">
+                  <Link
+                    href={`/u/${post.author.username}`}
+                    className="mr-1.5 font-semibold hover:opacity-80"
+                  >
+                    {post.author.username}
+                  </Link>
+                  <span>{post.caption}</span>
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatRelativeTime(post.createdAt)}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          <CommentList
+            postId={post.id}
+            items={comments}
+            nextCursor={nextCursor}
+            onLoadedMore={(page) => {
+              setComments((prev) => [...prev, ...page.items]);
+              setNextCursor(page.nextCursor);
+            }}
+            onDeleted={(commentId) =>
+              setComments((prev) => prev.filter((c) => c.id !== commentId))
+            }
+          />
+        </div>
+
+        <div className="space-y-1.5 border-t border-border px-4 py-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <LikeButton
+                postId={post.id}
+                initialLiked={post.likedByMe}
+                initialCount={post.likeCount}
+                onChange={(_, nextCount) => setLikeCount(nextCount)}
+              />
+              <MessageCircle className="size-6 text-foreground" />
+            </div>
+            <BookmarkButton
+              postId={post.id}
+              initialBookmarked={post.bookmarkedByMe}
+            />
+          </div>
+          <p className="text-sm font-semibold">
+            {likeCount} {likeCount === 1 ? "like" : "likes"}
+          </p>
+          <p className="text-xs uppercase text-muted-foreground">
+            {formatRelativeTime(post.createdAt)}
+          </p>
+        </div>
+
+        <CommentForm
+          postId={post.id}
+          onCreated={(comment) => setComments((prev) => [...prev, comment])}
+        />
+      </div>
+    </article>
+  );
+}

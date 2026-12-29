@@ -28,7 +28,13 @@ export const authConfig = {
       const isAuthPage = PUBLIC_AUTH_PATHS.has(nextUrl.pathname);
 
       if (isAuthPage) {
-        if (isLoggedIn) {
+        // Allow `/login?error=SessionExpired` even with a stale JWT cookie so
+        // `requireUser()` can break out of redirect loops if a DB user row was deleted.
+        const isSessionExpired =
+          nextUrl.pathname === "/login" &&
+          nextUrl.searchParams.get("error") === "SessionExpired";
+
+        if (isLoggedIn && !isSessionExpired) {
           return Response.redirect(new URL("/", nextUrl));
         }
         return true;

@@ -71,9 +71,10 @@ export function EditProfileForm({
         ? {
             image: avatarUpload.mediaUrl,
             imagePublicId: avatarUpload.mediaPublicId,
+            removeAvatar: false,
           }
         : removeAvatar
-          ? { image: "", imagePublicId: "" }
+          ? { removeAvatar: true }
           : {}),
     };
 

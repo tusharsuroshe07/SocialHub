@@ -95,6 +95,13 @@ describe("post validation (Instagram media-required)", () => {
       mediaType: "IMAGE",
     });
     expect(wrongCloud.success).toBe(false);
+
+    const mismatchedType = schema.safeParse({
+      mediaUrl: "https://res.cloudinary.com/mycloud/video/upload/v1/socialhub/posts/clip.mp4",
+      mediaPublicId: "socialhub/posts/clip",
+      mediaType: "IMAGE",
+    });
+    expect(mismatchedType.success).toBe(false);
   });
 
   it("rejects caption longer than 2200 characters", () => {

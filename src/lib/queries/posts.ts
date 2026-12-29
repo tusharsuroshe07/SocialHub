@@ -257,6 +257,77 @@ export async function getUserGridPosts(params: {
   };
 }
 
+/**
+ * Loads a user's private Saved (bookmarked) posts for the `/u/[username]` Saved tab.
+ * Strictly enforces `viewerId === profileUserId` so no one can ever read another user's bookmarks.
+ */
+export async function getSavedGridPosts(params: {
+  profileUserId: string;
+  viewerId: string;
+  cursor?: string | null;
+  limit?: number;
+}): Promise<PaginatedResult<PostGridTile>> {
+  if (params.profileUserId !== params.viewerId) {
+    return { items: [], nextCursor: null };
+  }
+
+  const limit = Math.min(Math.max(Math.floor(params.limit ?? 18), 1), 36);
+  const decoded = decodeCursor(params.cursor);
+
+  const rows = await prisma.bookmark.findMany({
+    where: {
+      userId: params.viewerId,
+      ...(decoded
+        ? {
+            OR: [
+              { createdAt: { lt: decoded.createdAt } },
+              { createdAt: decoded.createdAt, postId: { lt: decoded.id } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { postId: "desc" }],
+    take: limit + 1,
+    select: {
+      createdAt: true,
+      postId: true,
+      post: {
+        select: {
+          id: true,
+          mediaUrl: true,
+          mediaType: true,
+          caption: true,
+          createdAt: true,
+          _count: {
+            select: {
+              likes: true,
+              comments: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const lastRow = pageRows[pageRows.length - 1];
+
+  return {
+    items: pageRows.map((row) => ({
+      id: row.post.id,
+      mediaUrl: row.post.mediaUrl,
+      mediaType: row.post.mediaType,
+      caption: row.post.caption,
+      likeCount: row.post._count.likes,
+      commentCount: row.post._count.comments,
+      createdAt: row.post.createdAt.toISOString(),
+    })),
+    nextCursor:
+      hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow.postId) : null,
+  };
+}
+
 /** Loads a single post by ID for the `/p/[id]` detail page (used in Milestone 6). */
 export async function getPostById(
   postId: string,

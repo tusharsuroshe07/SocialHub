@@ -96,6 +96,12 @@ Optional offline PostgreSQL via Docker:
 docker compose --profile local-db up -d db
 ```
 
+Run the production app container with Docker:
+
+```bash
+docker compose --profile prod up --build
+```
+
 **Seeded demo account:**
 - Email: `maya@pulse.demo`
 - Password: `Password123!`

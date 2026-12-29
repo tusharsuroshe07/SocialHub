@@ -172,7 +172,7 @@ export async function requireUser(): Promise<AuthenticatedUser> {
   });
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?error=SessionExpired");
   }
 
   return user;

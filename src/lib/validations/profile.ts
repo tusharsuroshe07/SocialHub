@@ -34,11 +34,13 @@ export function profileSchema(cloudName: string) {
         .trim()
         .optional()
         .transform((val) => (val && val.length > 0 ? val : undefined)),
+      removeAvatar: z.boolean().optional(),
     })
     .refine(
-      (data) => !data.image || isAllowedCloudinaryUrl(data.image, cloudName),
+      (data) =>
+        !data.image || isAllowedCloudinaryUrl(data.image, cloudName, "image"),
       {
-        message: "Avatar URL must come from your configured Cloudinary account.",
+        message: "Avatar URL must be a valid image on your Cloudinary account.",
         path: ["image"],
       }
     );

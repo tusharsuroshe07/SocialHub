@@ -1,8 +1,11 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
-import { Bookmark, Heart, MessageCircle } from "lucide-react";
+import { MessageCircle } from "lucide-react";
+import { BookmarkButton } from "@/components/posts/BookmarkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
+import { LikeButton } from "@/components/posts/LikeButton";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { PostFeedItem } from "@/lib/queries/posts";
@@ -14,10 +17,11 @@ interface PostCardProps {
 
 /**
  * Instagram-style vertical feed card displaying author header, photo/video,
- * action bar, caption (plain escaped text), and comment count link.
- * Milestone 6 upgrades the Heart and Bookmark icons into optimistic toggles.
+ * optimistic Like & Bookmark toggles, caption (plain escaped text), and comments link.
  */
 export function PostCard({ post, onDeleted }: PostCardProps) {
+  const [likeCount, setLikeCount] = React.useState(post.likeCount);
+
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card">
       <header className="flex items-center justify-between gap-3 px-3.5 py-2.5">
@@ -71,13 +75,12 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
       <div className="space-y-2 px-3.5 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 text-foreground">
-            <Link
-              href={`/p/${post.id}`}
-              aria-label="Likes"
-              className="transition-opacity hover:opacity-70"
-            >
-              <Heart className="size-6" />
-            </Link>
+            <LikeButton
+              postId={post.id}
+              initialLiked={post.likedByMe}
+              initialCount={post.likeCount}
+              onChange={(_, nextCount) => setLikeCount(nextCount)}
+            />
             <Link
               href={`/p/${post.id}`}
               aria-label="Comments"
@@ -86,17 +89,14 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
               <MessageCircle className="size-6" />
             </Link>
           </div>
-          <Link
-            href={`/p/${post.id}`}
-            aria-label="Save post"
-            className="text-foreground transition-opacity hover:opacity-70"
-          >
-            <Bookmark className="size-6" />
-          </Link>
+          <BookmarkButton
+            postId={post.id}
+            initialBookmarked={post.bookmarkedByMe}
+          />
         </div>
 
         <p className="text-sm font-semibold">
-          {post.likeCount} {post.likeCount === 1 ? "like" : "likes"}
+          {likeCount} {likeCount === 1 ? "like" : "likes"}
         </p>
 
         {post.caption ? (

@@ -25,9 +25,11 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
   const [formError, setFormError] = React.useState<string | null>(
     oauthError === "OAuthAccountNotLinked"
       ? "An account already exists with this email using a different sign-in method."
-      : oauthError
-        ? "Could not sign in. Please try again."
-        : null
+      : oauthError === "SessionExpired"
+        ? "Your session is no longer valid. Please sign in again."
+        : oauthError
+          ? "Could not sign in. Please try again."
+          : null
   );
 
   const {

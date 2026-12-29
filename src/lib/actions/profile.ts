@@ -30,9 +30,9 @@ export async function updateProfile(
     return fail("Please fix the highlighted fields.", zodFieldErrors(parsed.error.issues));
   }
 
-  const { name, username, bio, image, imagePublicId } = parsed.data;
+  const { name, username, bio, image, imagePublicId, removeAvatar } = parsed.data;
 
-  // Read existing avatar ID so we can delete it from Cloudinary after replacement.
+  // Read existing avatar ID so we can delete it from Cloudinary after replacement or removal.
   const existing = await prisma.user.findUnique({
     where: { id: user.id },
     select: { imagePublicId: true },
@@ -60,10 +60,11 @@ export async function updateProfile(
         name,
         username,
         bio: bio ?? null,
-        // Only touch avatar columns when the caller explicitly included `image`.
-        ...(image !== undefined
-          ? { image, imagePublicId: imagePublicId ?? null }
-          : {}),
+        ...(removeAvatar
+          ? { image: null, imagePublicId: null }
+          : image !== undefined
+            ? { image, imagePublicId: imagePublicId ?? null }
+            : {}),
       },
     });
   } catch (error) {
@@ -76,11 +77,10 @@ export async function updateProfile(
     return fail("Unable to update profile right now. Please try again.");
   }
 
-  // Best-effort cleanup so replaced avatars don't pile up in Cloudinary storage.
+  // Best-effort cleanup when the old avatar is explicitly removed or replaced.
   if (
-    imagePublicId &&
     existing?.imagePublicId &&
-    existing.imagePublicId !== imagePublicId
+    (removeAvatar || (imagePublicId && existing.imagePublicId !== imagePublicId))
   ) {
     void destroyCloudinaryAsset(existing.imagePublicId, "image");
   }

@@ -3,11 +3,12 @@ import { auth } from "@/lib/auth";
 import {
   getExploreGrid,
   getFollowingFeed,
+  getSavedGridPosts,
   getUserGridPosts,
 } from "@/lib/queries/posts";
 
 /**
- * GET /api/posts?scope=following|explore|user&userId=...&cursor=...&limit=...
+ * GET /api/posts?scope=following|explore|user|saved&userId=...&cursor=...&limit=...
  * Protected endpoint powering "Load more" cursor pagination on feeds and grids.
  */
 export async function GET(request: NextRequest) {
@@ -20,10 +21,22 @@ export async function GET(request: NextRequest) {
   const scope = searchParams.get("scope") ?? "following";
   const cursor = searchParams.get("cursor");
   const rawLimit = Number(searchParams.get("limit"));
-  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : undefined;
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.floor(rawLimit) : undefined;
 
   if (scope === "explore") {
     const page = await getExploreGrid({ cursor, limit });
+    return NextResponse.json(page);
+  }
+
+  if (scope === "saved") {
+    // Always scope saved posts to the signed-in user regardless of query params.
+    const page = await getSavedGridPosts({
+      profileUserId: session.user.id,
+      viewerId: session.user.id,
+      cursor,
+      limit,
+    });
     return NextResponse.json(page);
   }
 

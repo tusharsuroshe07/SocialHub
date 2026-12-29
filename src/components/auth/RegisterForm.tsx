@@ -54,6 +54,12 @@ export function RegisterForm({ oauthProviders }: RegisterFormProps) {
       return;
     }
 
+    if (!result.data.signedIn) {
+      toast.success("Account created! Please sign in.");
+      router.push("/login");
+      return;
+    }
+
     toast.success("Account created!");
     router.push("/");
     router.refresh();
