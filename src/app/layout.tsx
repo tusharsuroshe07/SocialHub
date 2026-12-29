@@ -20,6 +20,11 @@ export const metadata: Metadata = {
     template: "%s · Social Hub",
   },
   description: "Share photos and videos with the people you follow.",
+  openGraph: {
+    title: "Social Hub",
+    description: "Share photos and videos with the people you follow.",
+    images: ["/social-hub-logo.png"],
+  },
 };
 
 export default function RootLayout({

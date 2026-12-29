@@ -1,13 +1,13 @@
 import Link from "next/link";
-import { Camera, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 
 export function MobileHeader() {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur md:hidden">
-      <Link href="/" className="flex items-center gap-2 text-foreground">
-        <Camera className="size-6" />
-        <span className="text-xl font-bold tracking-tight">Social Hub</span>
+      <Link href="/" className="text-foreground" aria-label="Social Hub home">
+        <BrandLogo variant="compact" />
       </Link>
 
       <div className="flex items-center gap-1">

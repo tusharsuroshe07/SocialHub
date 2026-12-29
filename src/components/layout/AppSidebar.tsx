@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Camera,
   Compass,
   Home,
   LogOut,
@@ -13,6 +12,7 @@ import {
   User,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { BrandLogo } from "@/components/shared/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -63,13 +63,10 @@ export function AppSidebar({ username }: AppSidebarProps) {
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-[72px] flex-col border-r border-border bg-background px-3 py-6 md:flex lg:w-[244px]">
       <Link
         href="/"
-        className="mb-8 flex items-center gap-3 px-2.5 text-foreground"
+        className="mb-8 flex items-center justify-center px-1 text-foreground lg:justify-start lg:px-2"
         aria-label="Social Hub home"
       >
-        <Camera className="size-7 shrink-0" />
-        <span className="hidden text-xl font-bold tracking-tight lg:inline">
-          Social Hub
-        </span>
+        <BrandLogo variant="compact" hideTextOnTablet />
       </Link>
 
       <nav aria-label="Primary navigation" className="flex flex-1 flex-col gap-1">

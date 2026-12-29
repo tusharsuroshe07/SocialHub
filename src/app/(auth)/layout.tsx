@@ -1,3 +1,5 @@
+import { BrandLogo } from "@/components/shared/BrandLogo";
+
 export default function AuthLayout({
   children,
 }: Readonly<{
@@ -6,9 +8,9 @@ export default function AuthLayout({
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 py-10">
       <div className="w-full max-w-sm space-y-6">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold tracking-tight">Social Hub</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+        <div className="space-y-3 text-center">
+          <BrandLogo variant="full" />
+          <p className="text-sm text-muted-foreground">
             Photos and videos from people you follow.
           </p>
         </div>

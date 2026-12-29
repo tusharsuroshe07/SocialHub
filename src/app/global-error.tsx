@@ -13,6 +13,12 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center text-foreground">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/social-hub-logo.png"
+          alt="Social Hub"
+          className="mb-6 h-24 w-auto rounded-2xl border border-white/10"
+        />
         <h2 className="text-xl font-semibold">Something went wrong</h2>
         <p className="mt-2 max-w-sm text-sm text-muted-foreground">
           A critical error occurred while loading Social Hub.
