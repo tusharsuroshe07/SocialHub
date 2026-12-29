@@ -19,9 +19,14 @@ import { loginSchema, type LoginInput } from "@/lib/validations/auth";
 interface LoginFormProps {
   oauthProviders: EnabledOAuthProviders;
   oauthError?: string;
+  callbackUrl?: string;
 }
 
-export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
+export function LoginForm({
+  oauthProviders,
+  oauthError,
+  callbackUrl = "/",
+}: LoginFormProps) {
   const router = useRouter();
   const [formError, setFormError] = React.useState<string | null>(
     oauthError === "OAuthAccountNotLinked"
@@ -60,7 +65,7 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
     }
 
     toast.success("Welcome back!");
-    router.push("/");
+    router.push(callbackUrl);
     router.refresh();
   }
 
@@ -118,7 +123,7 @@ export function LoginForm({ oauthProviders, oauthError }: LoginFormProps) {
           </Button>
         </form>
 
-        <OAuthButtons providers={oauthProviders} />
+        <OAuthButtons providers={oauthProviders} callbackUrl={callbackUrl} />
       </CardContent>
       <CardFooter className="justify-center border-t border-border pt-4 text-sm text-muted-foreground">
         Don&apos;t have an account?{" "}

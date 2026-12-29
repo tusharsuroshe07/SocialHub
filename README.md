@@ -50,7 +50,7 @@ social-app/
 │   ├── lib/                   # prisma, auth, auth.config, cloudinary, username, format-time, validations/, queries/, actions/
 │   ├── types/next-auth.d.ts   # Session & JWT module augmentation
 │   └── proxy.ts               # Next.js 16 route protection proxy
-└── tests/                     # Vitest unit tests (24 passing)
+└── tests/                     # Vitest unit tests (27 passing)
 ```
 
 ---
@@ -147,7 +147,7 @@ npm run build        # Production build
 npm run lint         # ESLint
 npx next typegen     # Generate Next.js 16 route types
 npx tsc --noEmit     # TypeScript type check
-npx vitest run       # Run Vitest unit tests (24 passing)
+npx vitest run       # Run Vitest unit tests (27 passing)
 npm run db:seed      # Re-run idempotent Prisma seed
 ```
 

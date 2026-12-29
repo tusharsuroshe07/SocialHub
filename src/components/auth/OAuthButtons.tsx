@@ -7,9 +7,10 @@ import type { EnabledOAuthProviders } from "@/lib/auth-providers";
 
 interface OAuthButtonsProps {
   providers: EnabledOAuthProviders;
+  callbackUrl?: string;
 }
 
-export function OAuthButtons({ providers }: OAuthButtonsProps) {
+export function OAuthButtons({ providers, callbackUrl = "/" }: OAuthButtonsProps) {
   const [loading, setLoading] = React.useState<"google" | "github" | null>(null);
 
   if (!providers.google && !providers.github) {
@@ -18,7 +19,7 @@ export function OAuthButtons({ providers }: OAuthButtonsProps) {
 
   async function handleOAuth(provider: "google" | "github") {
     setLoading(provider);
-    await signIn(provider, { callbackUrl: "/" });
+    await signIn(provider, { callbackUrl });
   }
 
   return (

@@ -30,9 +30,22 @@ const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 
 const MB = 1024 * 1024;
 
+function discardUploadedAsset(media: UploadedMedia) {
+  void fetch("/api/uploads/discard", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      publicId: media.mediaPublicId,
+      resourceType: media.mediaType === "VIDEO" ? "video" : "image",
+    }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 /**
  * Reusable direct-to-Cloudinary uploader used for both avatars and posts.
  * Flow: client MIME/size check -> POST /api/uploads/sign -> direct POST to Cloudinary -> returns URL + public_id.
+ * Also discards unsubmitted uploads when replaced or removed so orphan files don't pile up.
  */
 export function MediaUploader({
   purpose,
@@ -126,6 +139,11 @@ export function MediaUploader({
         public_id: string;
       };
 
+      // Clean up previously selected temp upload before replacing it.
+      if (value) {
+        discardUploadedAsset(value);
+      }
+
       onChange({
         mediaUrl: uploaded.secure_url,
         mediaPublicId: uploaded.public_id,
@@ -139,6 +157,13 @@ export function MediaUploader({
     } finally {
       setUploading(false);
     }
+  }
+
+  function handleRemove() {
+    if (value) {
+      discardUploadedAsset(value);
+    }
+    onChange(null);
   }
 
   return (
@@ -187,7 +212,7 @@ export function MediaUploader({
               variant="destructive"
               aria-label="Remove uploaded media"
               disabled={disabled || uploading}
-              onClick={() => onChange(null)}
+              onClick={handleRemove}
             >
               <Trash2 className="size-4" />
             </Button>
