@@ -11,7 +11,7 @@ export default function AuthLayout({
         <div className="space-y-3 text-center">
           <BrandLogo variant="full" />
           <p className="text-sm text-muted-foreground">
-            Photos and videos from people you follow.
+            Lets Connect People - Your world, your people, your moments
           </p>
         </div>
         {children}
