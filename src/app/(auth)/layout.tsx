@@ -16,6 +16,9 @@ export default function AuthLayout({
         </div>
         {children}
       </div>
+       <footer className="pt-4 text-center text-xs text-muted-foreground">
+        © {new Date().getFullYear()} Social Hub. All rights reserved.
+      </footer>
     </div>
   );
 }
