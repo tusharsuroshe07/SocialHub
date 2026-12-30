@@ -70,7 +70,7 @@ export function AppSidebar({ username, unreadCount = 0 }: AppSidebarProps) {
   ];
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-[72px] flex-col border-r border-border bg-background px-3 py-6 md:flex lg:w-[244px]">
+    <aside className="fixed inset-y-0 left-0 z-30  w-[72px] flex-col border-r border-border bg-background px-3 py-6 md:flex lg:w-[244px]">
       <Link
         href="/"
         className="mb-8 flex items-center justify-center px-1 text-foreground lg:justify-start lg:px-2"
