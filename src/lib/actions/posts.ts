@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { destroyCloudinaryAsset, getCloudinaryCloudName } from "@/lib/cloudinary";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
-import { createPostSchema } from "@/lib/validations/post";
+import { createPostSchema, updatePostCaptionSchema } from "@/lib/validations/post";
 
 /**
  * Creates a new visual post (photo or video REQUIRED; caption optional).
@@ -95,4 +95,54 @@ export async function deletePost(
   revalidatePath(`/u/${user.username}`);
 
   return ok({ id: post.id });
+}
+
+/**
+ * Updates (or clears) a post's caption only if it belongs to the signed-in user.
+ * Media stays unchanged; blank/whitespace captions are stored as `null`.
+ */
+export async function updatePostCaption(
+  input: unknown
+): Promise<ActionResult<{ id: string; caption: string | null }>> {
+  const user = await requireUser();
+  const parsed = updatePostCaptionSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return fail(
+      parsed.error.issues[0]?.message ?? "Please fix the caption.",
+      zodFieldErrors(parsed.error.issues)
+    );
+  }
+
+  const post = await prisma.post.findUnique({
+    where: { id: parsed.data.postId },
+    select: { id: true, authorId: true },
+  });
+
+  if (!post) {
+    return fail("Post not found.");
+  }
+
+  // Server-side ownership check: never trust the UI alone to hide the edit button.
+  if (post.authorId !== user.id) {
+    return fail("You can only edit your own posts.");
+  }
+
+  try {
+    const updated = await prisma.post.update({
+      where: { id: post.id },
+      data: { caption: parsed.data.caption },
+      select: { id: true, caption: true },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/explore");
+    revalidatePath(`/u/${user.username}`);
+    revalidatePath(`/p/${post.id}`);
+
+    return ok(updated);
+  } catch (error) {
+    console.error("updatePostCaption failed:", error);
+    return fail("Could not update caption right now. Please try again.");
+  }
 }

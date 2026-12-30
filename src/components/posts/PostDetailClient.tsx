@@ -10,6 +10,7 @@ import { BookmarkButton } from "@/components/posts/BookmarkButton";
 import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
 import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
+import { EditCaptionButton } from "@/components/posts/EditCaptionButton";
 import { LikeButton } from "@/components/posts/LikeButton";
 import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -32,6 +33,7 @@ export function PostDetailClient({
   initialComments,
 }: PostDetailClientProps) {
   const router = useRouter();
+  const [caption, setCaption] = React.useState(post.caption);
   const { liked, likeCount, isPending, toggle, likeOnly } = usePostLike(
     post.id,
     post.likedByMe,
@@ -63,7 +65,7 @@ export function PostDetailClient({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={post.mediaUrl}
-              alt={post.caption ?? `Post by @${post.author.username}`}
+              alt={caption ?? `Post by @${post.author.username}`}
               className="max-h-[75vh] w-full object-contain"
             />
           </DoubleTapHeartFrame>
@@ -87,12 +89,19 @@ export function PostDetailClient({
             </span>
           </Link>
           {post.isOwner ? (
-            <DeletePostButton postId={post.id} onDeleted={handlePostDeleted} />
+            <div className="flex items-center gap-0.5">
+              <EditCaptionButton
+                postId={post.id}
+                initialCaption={caption}
+                onUpdated={setCaption}
+              />
+              <DeletePostButton postId={post.id} onDeleted={handlePostDeleted} />
+            </div>
           ) : null}
         </header>
 
         <div className="max-h-[420px] flex-1 space-y-4 overflow-y-auto px-4 py-4 md:max-h-[52vh]">
-          {post.caption ? (
+          {caption ? (
             <div className="flex items-start gap-2.5 text-sm">
               <Link href={`/u/${post.author.username}`} className="shrink-0">
                 <UserAvatar
@@ -110,7 +119,7 @@ export function PostDetailClient({
                   >
                     {post.author.username}
                   </Link>
-                  <span>{post.caption}</span>
+                  <span>{caption}</span>
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {formatRelativeTime(post.createdAt)}

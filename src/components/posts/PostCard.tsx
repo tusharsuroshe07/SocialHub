@@ -8,6 +8,7 @@ import { BookmarkButton } from "@/components/posts/BookmarkButton";
 import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
 import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
+import { EditCaptionButton } from "@/components/posts/EditCaptionButton";
 import { LikeButton } from "@/components/posts/LikeButton";
 import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -26,6 +27,7 @@ interface PostCardProps {
  */
 export function PostCard({ post, onDeleted }: PostCardProps) {
   const router = useRouter();
+  const [caption, setCaption] = React.useState(post.caption);
   const { liked, likeCount, isPending, toggle, likeOnly } = usePostLike(
     post.id,
     post.likedByMe,
@@ -56,7 +58,14 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
         </Link>
 
         {post.isOwner ? (
-          <DeletePostButton postId={post.id} onDeleted={onDeleted} />
+          <div className="flex items-center gap-0.5">
+            <EditCaptionButton
+              postId={post.id}
+              initialCaption={caption}
+              onUpdated={setCaption}
+            />
+            <DeletePostButton postId={post.id} onDeleted={onDeleted} />
+          </div>
         ) : null}
       </header>
 
@@ -77,7 +86,7 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={post.mediaUrl}
-              alt={post.caption ?? `Post by @${post.author.username}`}
+              alt={caption ?? `Post by @${post.author.username}`}
               className="aspect-square max-h-[580px] w-full object-cover"
               loading="lazy"
             />
@@ -108,7 +117,7 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
           {likeCount} {likeCount === 1 ? "like" : "likes"}
         </p>
 
-        {post.caption ? (
+        {caption ? (
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
             <Link
               href={`/u/${post.author.username}`}
@@ -116,7 +125,7 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
             >
               {post.author.username}
             </Link>
-            <span>{post.caption}</span>
+            <span>{caption}</span>
           </p>
         ) : null}
 

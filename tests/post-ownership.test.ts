@@ -4,12 +4,14 @@ const {
   mockRequireUser,
   mockPostCreate,
   mockPostFindUnique,
+  mockPostUpdate,
   mockPostDelete,
   mockDestroy,
 } = vi.hoisted(() => ({
   mockRequireUser: vi.fn(),
   mockPostCreate: vi.fn(),
   mockPostFindUnique: vi.fn(),
+  mockPostUpdate: vi.fn(),
   mockPostDelete: vi.fn(),
   mockDestroy: vi.fn(),
 }));
@@ -25,12 +27,13 @@ vi.mock("@/lib/prisma", () => ({
     post: {
       create: mockPostCreate,
       findUnique: mockPostFindUnique,
+      update: mockPostUpdate,
       delete: mockPostDelete,
     },
   },
 }));
 
-import { createPost, deletePost } from "@/lib/actions/posts";
+import { createPost, deletePost, updatePostCaption } from "@/lib/actions/posts";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -78,5 +81,71 @@ describe("deletePost ownership guards", () => {
     expect(result).toEqual({ ok: true, data: { id: "post_own" } });
     expect(mockPostDelete).toHaveBeenCalledWith({ where: { id: "post_own" } });
     expect(mockDestroy).toHaveBeenCalledWith("socialhub/posts/clip", "video");
+  });
+});
+
+describe("updatePostCaption ownership & validation guards", () => {
+  it("rejects editing another user's post", async () => {
+    mockPostFindUnique.mockResolvedValue({
+      id: "post_other",
+      authorId: "user_2",
+    });
+
+    const result = await updatePostCaption({
+      postId: "post_other",
+      caption: "Hacked caption",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(mockPostUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects captions longer than 2,200 characters", async () => {
+    const result = await updatePostCaption({
+      postId: "post_own",
+      caption: "a".repeat(2201),
+    });
+
+    expect(result.ok).toBe(false);
+    expect(mockPostFindUnique).not.toHaveBeenCalled();
+    expect(mockPostUpdate).not.toHaveBeenCalled();
+  });
+
+  it("trims updates and stores blank captions as null for the owner", async () => {
+    mockPostFindUnique.mockResolvedValue({
+      id: "post_own",
+      authorId: "user_1",
+    });
+    mockPostUpdate
+      .mockResolvedValueOnce({ id: "post_own", caption: "Updated sunset" })
+      .mockResolvedValueOnce({ id: "post_own", caption: null });
+
+    const updated = await updatePostCaption({
+      postId: "post_own",
+      caption: "  Updated sunset  ",
+    });
+    expect(updated).toEqual({
+      ok: true,
+      data: { id: "post_own", caption: "Updated sunset" },
+    });
+    expect(mockPostUpdate).toHaveBeenNthCalledWith(1, {
+      where: { id: "post_own" },
+      data: { caption: "Updated sunset" },
+      select: { id: true, caption: true },
+    });
+
+    const cleared = await updatePostCaption({
+      postId: "post_own",
+      caption: "   ",
+    });
+    expect(cleared).toEqual({
+      ok: true,
+      data: { id: "post_own", caption: null },
+    });
+    expect(mockPostUpdate).toHaveBeenNthCalledWith(2, {
+      where: { id: "post_own" },
+      data: { caption: null },
+      select: { id: true, caption: true },
+    });
   });
 });

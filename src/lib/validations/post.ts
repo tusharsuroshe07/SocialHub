@@ -1,13 +1,15 @@
 import { z } from "zod";
 import { isAllowedCloudinaryUrl } from "@/lib/validations/cloudinary";
 
+const rawCaptionSchema = z
+  .string()
+  .trim()
+  .max(2200, "Caption must be 2,200 characters or fewer.");
+
 export function createPostSchema(cloudName: string) {
   return z
     .object({
-      caption: z
-        .string()
-        .trim()
-        .max(2200, "Caption must be 2,200 characters or fewer.")
+      caption: rawCaptionSchema
         .optional()
         .transform((val) => (val && val.length > 0 ? val : undefined)),
       mediaUrl: z
@@ -39,4 +41,14 @@ export function createPostSchema(cloudName: string) {
     );
 }
 
+export const updatePostCaptionSchema = z.object({
+  postId: z.string().trim().min(1, "Post ID is required."),
+  // Empty/whitespace captions clear the optional caption back to null.
+  caption: rawCaptionSchema
+    .nullable()
+    .optional()
+    .transform((val) => (val && val.length > 0 ? val : null)),
+});
+
 export type CreatePostInput = z.infer<ReturnType<typeof createPostSchema>>;
+export type UpdatePostCaptionInput = z.infer<typeof updatePostCaptionSchema>;
