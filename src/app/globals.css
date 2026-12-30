@@ -129,3 +129,31 @@
     @apply font-sans;
   }
 }
+
+/* Instagram-style double-tap heart burst animation on post photos. */
+@keyframes heart-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+  20% {
+    opacity: 0.95;
+    transform: scale(1.18);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(0.95);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+.animate-heart-pop {
+  animation: heart-pop 750ms ease-out forwards;
+}

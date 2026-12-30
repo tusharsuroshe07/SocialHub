@@ -7,8 +7,11 @@ import { MessageCircle } from "lucide-react";
 import { CommentForm } from "@/components/comments/CommentForm";
 import { CommentList } from "@/components/comments/CommentList";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
+import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
+import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
 import { LikeButton } from "@/components/posts/LikeButton";
+import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { CommentDTO } from "@/lib/queries/comments";
@@ -22,14 +25,18 @@ interface PostDetailClientProps {
 /**
  * Instagram-style split desktop view for `/p/[id]`:
  * Media fills the left panel; author header, caption, scrollable comments,
- * Like/Bookmark toggles, and comment composer live on the right.
+ * Like/Bookmark/Copy link actions, and comment composer live on the right.
  */
 export function PostDetailClient({
   post,
   initialComments,
 }: PostDetailClientProps) {
   const router = useRouter();
-  const [likeCount, setLikeCount] = React.useState(post.likeCount);
+  const { liked, likeCount, isPending, toggle, likeOnly } = usePostLike(
+    post.id,
+    post.likedByMe,
+    post.likeCount
+  );
   const [comments, setComments] = React.useState(initialComments.items);
   const [nextCursor, setNextCursor] = React.useState(initialComments.nextCursor);
 
@@ -49,12 +56,17 @@ export function PostDetailClient({
             className="max-h-[75vh] w-full bg-black object-contain"
           />
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={post.mediaUrl}
-            alt={post.caption ?? `Post by @${post.author.username}`}
-            className="max-h-[75vh] w-full object-contain"
-          />
+          <DoubleTapHeartFrame
+            onDoubleTap={likeOnly}
+            className="flex h-full w-full items-center justify-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={post.mediaUrl}
+              alt={post.caption ?? `Post by @${post.author.username}`}
+              className="max-h-[75vh] w-full object-contain"
+            />
+          </DoubleTapHeartFrame>
         )}
       </div>
 
@@ -124,13 +136,9 @@ export function PostDetailClient({
         <div className="space-y-1.5 border-t border-border px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <LikeButton
-                postId={post.id}
-                initialLiked={post.likedByMe}
-                initialCount={post.likeCount}
-                onChange={(_, nextCount) => setLikeCount(nextCount)}
-              />
+              <LikeButton liked={liked} disabled={isPending} onToggle={toggle} />
               <MessageCircle className="size-6 text-foreground" />
+              <CopyLinkButton postId={post.id} />
             </div>
             <BookmarkButton
               postId={post.id}

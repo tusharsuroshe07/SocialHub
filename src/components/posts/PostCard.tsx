@@ -2,10 +2,14 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { MessageCircle } from "lucide-react";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
+import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
+import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
 import { LikeButton } from "@/components/posts/LikeButton";
+import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { PostFeedItem } from "@/lib/queries/posts";
@@ -17,10 +21,16 @@ interface PostCardProps {
 
 /**
  * Instagram-style vertical feed card displaying author header, photo/video,
- * optimistic Like & Bookmark toggles, caption (plain escaped text), and comments link.
+ * optimistic Like & Bookmark toggles, double-tap to like, copy link, caption,
+ * and comments link.
  */
 export function PostCard({ post, onDeleted }: PostCardProps) {
-  const [likeCount, setLikeCount] = React.useState(post.likeCount);
+  const router = useRouter();
+  const { liked, likeCount, isPending, toggle, likeOnly } = usePostLike(
+    post.id,
+    post.likedByMe,
+    post.likeCount
+  );
 
   return (
     <article className="overflow-hidden rounded-xl border border-border bg-card">
@@ -60,7 +70,10 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
             className="max-h-[580px] w-full bg-black object-contain"
           />
         ) : (
-          <Link href={`/p/${post.id}`} className="block">
+          <DoubleTapHeartFrame
+            onDoubleTap={likeOnly}
+            onSingleTap={() => router.push(`/p/${post.id}`)}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={post.mediaUrl}
@@ -68,19 +81,14 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
               className="aspect-square max-h-[580px] w-full object-cover"
               loading="lazy"
             />
-          </Link>
+          </DoubleTapHeartFrame>
         )}
       </div>
 
       <div className="space-y-2 px-3.5 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 text-foreground">
-            <LikeButton
-              postId={post.id}
-              initialLiked={post.likedByMe}
-              initialCount={post.likeCount}
-              onChange={(_, nextCount) => setLikeCount(nextCount)}
-            />
+            <LikeButton liked={liked} disabled={isPending} onToggle={toggle} />
             <Link
               href={`/p/${post.id}`}
               aria-label="Comments"
@@ -88,6 +96,7 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
             >
               <MessageCircle className="size-6" />
             </Link>
+            <CopyLinkButton postId={post.id} />
           </div>
           <BookmarkButton
             postId={post.id}
