@@ -33,7 +33,8 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <ProfileHeader profile={profile} />
+      {/* Key only by profile.id so switching users resets counts without closing an open modal on revalidatePath. */}
+      <ProfileHeader key={profile.id} profile={profile} />
       <Separator className="mb-4" />
       <ProfileGridTabs
         profileId={profile.id}

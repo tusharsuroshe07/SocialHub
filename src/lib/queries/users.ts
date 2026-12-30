@@ -152,3 +152,147 @@ export async function searchUsers(
     isSelf: u.id === viewerId,
   }));
 }
+
+export type ConnectionType = "followers" | "following";
+
+export interface ConnectionPage {
+  items: PublicUserCard[];
+  nextCursor: string | null;
+}
+
+function encodeConnectionCursor(createdAt: Date, userId: string): string {
+  return `${createdAt.toISOString()}__${userId}`;
+}
+
+function decodeConnectionCursor(
+  cursor?: string | null
+): { createdAt: Date; userId: string } | null {
+  if (!cursor) return null;
+  const sep = cursor.indexOf("__");
+  if (sep === -1) return null;
+  const iso = cursor.slice(0, sep);
+  const userId = cursor.slice(sep + 2);
+  const createdAt = new Date(iso);
+  if (!userId || Number.isNaN(createdAt.getTime())) return null;
+  return { createdAt, userId };
+}
+
+/**
+ * Loads a cursor-paginated list of a user's followers or following accounts.
+ * Uses composite `(createdAt DESC, userId DESC)` ordering so new follows never
+ * cause skipped or duplicate rows while paging through the modal.
+ * Never selects `passwordHash` or `email`.
+ */
+export async function getUserConnections(params: {
+  userId: string;
+  type: ConnectionType;
+  viewerId: string;
+  cursor?: string | null;
+  limit?: number;
+}): Promise<ConnectionPage> {
+  const limit = Math.min(Math.max(Math.floor(params.limit ?? 20), 1), 30);
+  const decoded = decodeConnectionCursor(params.cursor);
+
+  const userSelect = {
+    id: true,
+    username: true,
+    name: true,
+    image: true,
+    bio: true,
+    followers: {
+      where: { followerId: params.viewerId },
+      select: { followerId: true },
+      take: 1,
+    },
+  } as const;
+
+  if (params.type === "followers") {
+    const rows = await prisma.follow.findMany({
+      where: {
+        followingId: params.userId,
+        ...(decoded
+          ? {
+              OR: [
+                { createdAt: { lt: decoded.createdAt } },
+                {
+                  createdAt: decoded.createdAt,
+                  followerId: { lt: decoded.userId },
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ createdAt: "desc" }, { followerId: "desc" }],
+      take: limit + 1,
+      select: {
+        createdAt: true,
+        followerId: true,
+        follower: { select: userSelect },
+      },
+    });
+
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const last = pageRows[pageRows.length - 1];
+
+    return {
+      items: pageRows.map((row) => ({
+        id: row.follower.id,
+        username: row.follower.username,
+        name: row.follower.name,
+        image: row.follower.image,
+        bio: row.follower.bio,
+        isFollowing: row.follower.followers.length > 0,
+        isSelf: row.follower.id === params.viewerId,
+      })),
+      nextCursor:
+        hasMore && last
+          ? encodeConnectionCursor(last.createdAt, last.followerId)
+          : null,
+    };
+  }
+
+  const rows = await prisma.follow.findMany({
+    where: {
+      followerId: params.userId,
+      ...(decoded
+        ? {
+            OR: [
+              { createdAt: { lt: decoded.createdAt } },
+              {
+                createdAt: decoded.createdAt,
+                followingId: { lt: decoded.userId },
+              },
+            ],
+          }
+        : {}),
+    },
+    orderBy: [{ createdAt: "desc" }, { followingId: "desc" }],
+    take: limit + 1,
+    select: {
+      createdAt: true,
+      followingId: true,
+      following: { select: userSelect },
+    },
+  });
+
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
+  const last = pageRows[pageRows.length - 1];
+
+  return {
+    items: pageRows.map((row) => ({
+      id: row.following.id,
+      username: row.following.username,
+      name: row.following.name,
+      image: row.following.image,
+      bio: row.following.bio,
+      isFollowing: row.following.followers.length > 0,
+      isSelf: row.following.id === params.viewerId,
+    })),
+    nextCursor:
+      hasMore && last
+        ? encodeConnectionCursor(last.createdAt, last.followingId)
+        : null,
+  };
+}

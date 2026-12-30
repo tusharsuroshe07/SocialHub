@@ -3,10 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { Settings } from "lucide-react";
+import { ConnectionsDialog } from "@/components/profile/ConnectionsDialog";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { buttonVariants } from "@/components/ui/button";
-import type { ProfileSummary } from "@/lib/queries/users";
+import type { ConnectionType, ProfileSummary } from "@/lib/queries/users";
 import { cn } from "@/lib/utils";
 
 interface ProfileHeaderProps {
@@ -17,6 +18,16 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
   const [followersCount, setFollowersCount] = React.useState(
     profile.followersCount
   );
+  const [followingCount, setFollowingCount] = React.useState(
+    profile.followingCount
+  );
+  const [openList, setOpenList] = React.useState<ConnectionType | null>(null);
+
+  // Only adjust the header's following count when the owner toggles follows inside their own list.
+  function handleConnectionFollowChange(following: boolean) {
+    if (!profile.isOwner || openList !== "following") return;
+    setFollowingCount((prev) => Math.max(0, prev + (following ? 1 : -1)));
+  }
 
   return (
     <header className="flex flex-col gap-6 pb-8 sm:flex-row sm:items-center sm:gap-12">
@@ -65,16 +76,24 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
               {profile.postsCount === 1 ? "post" : "posts"}
             </span>
           </div>
-          <div>
+          <button
+            type="button"
+            onClick={() => setOpenList("followers")}
+            className="cursor-pointer rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
             <span className="font-semibold">{followersCount}</span>{" "}
             <span className="text-muted-foreground">
               {followersCount === 1 ? "follower" : "followers"}
             </span>
-          </div>
-          <div>
-            <span className="font-semibold">{profile.followingCount}</span>{" "}
+          </button>
+          <button
+            type="button"
+            onClick={() => setOpenList("following")}
+            className="cursor-pointer rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span className="font-semibold">{followingCount}</span>{" "}
             <span className="text-muted-foreground">following</span>
-          </div>
+          </button>
         </div>
 
         <div className="space-y-1 text-sm">
@@ -88,6 +107,16 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
           ) : null}
         </div>
       </div>
+
+      <ConnectionsDialog
+        userId={profile.id}
+        username={profile.username}
+        type={openList}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setOpenList(null);
+        }}
+        onConnectionFollowChange={handleConnectionFollowChange}
+      />
     </header>
   );
 }
