@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
+import { createNotification, removeNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 function getPrismaCode(error: unknown): string | null {
@@ -85,8 +86,23 @@ export async function toggleFollow(
     where: { followingId: target.id },
   });
 
+  if (following) {
+    await createNotification({
+      recipientId: target.id,
+      actorId: user.id,
+      type: "FOLLOW",
+    });
+  } else {
+    await removeNotification({
+      recipientId: target.id,
+      actorId: user.id,
+      type: "FOLLOW",
+    });
+  }
+
   revalidatePath("/");
   revalidatePath("/search");
+  revalidatePath("/notifications");
   revalidatePath(`/u/${target.username}`);
   revalidatePath(`/u/${user.username}`);
 

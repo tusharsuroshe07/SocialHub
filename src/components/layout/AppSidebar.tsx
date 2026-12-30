@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   Compass,
   Home,
   LogOut,
@@ -19,11 +20,13 @@ import { cn } from "@/lib/utils";
 
 interface AppSidebarProps {
   username?: string;
+  unreadCount?: number;
 }
 
-export function AppSidebar({ username }: AppSidebarProps) {
+export function AppSidebar({ username, unreadCount = 0 }: AppSidebarProps) {
   const pathname = usePathname();
   const profileHref = username ? `/u/${username}` : "/settings/profile";
+  const badgeLabel = unreadCount > 9 ? "9+" : String(unreadCount);
 
   const navItems = [
     { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
@@ -38,6 +41,13 @@ export function AppSidebar({ username }: AppSidebarProps) {
       label: "Explore",
       icon: Compass,
       match: (p: string) => p.startsWith("/explore"),
+    },
+    {
+      href: "/notifications",
+      label: "Notifications",
+      icon: Bell,
+      match: (p: string) => p.startsWith("/notifications"),
+      badge: unreadCount > 0 ? badgeLabel : null,
     },
     {
       href: "/create",
@@ -82,7 +92,17 @@ export function AppSidebar({ username }: AppSidebarProps) {
                 active ? "font-semibold text-foreground" : "font-normal text-foreground/85"
               )}
             >
-              <Icon className={cn("size-6 shrink-0", active && "stroke-[2.5]")} />
+              <span className="relative shrink-0">
+                <Icon className={cn("size-6", active && "stroke-[2.5]")} />
+                {"badge" in item && item.badge ? (
+                  <span
+                    aria-label={`${unreadCount} unread notifications`}
+                    className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white"
+                  >
+                    {item.badge}
+                  </span>
+                ) : null}
+              </span>
               <span className="hidden lg:inline">{item.label}</span>
             </Link>
           );

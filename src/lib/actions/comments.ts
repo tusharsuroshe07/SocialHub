@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import type { CommentDTO } from "@/lib/queries/comments";
 import { commentSchema } from "@/lib/validations/comment";
@@ -27,7 +28,7 @@ export async function createComment(
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { id: true },
+    select: { id: true, authorId: true },
   });
   if (!post) {
     return fail("Post not found.");
@@ -54,7 +55,16 @@ export async function createComment(
     },
   });
 
+  await createNotification({
+    recipientId: post.authorId,
+    actorId: user.id,
+    type: "COMMENT",
+    postId: post.id,
+    commentId: created.id,
+  });
+
   revalidatePath("/");
+  revalidatePath("/notifications");
   revalidatePath(`/p/${post.id}`);
 
   return ok({

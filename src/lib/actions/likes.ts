@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
+import { createNotification, removeNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 function getPrismaCode(error: unknown): string | null {
@@ -28,7 +29,7 @@ export async function toggleLike(
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { id: true },
+    select: { id: true, authorId: true },
   });
   if (!post) {
     return fail("Post not found.");
@@ -66,8 +67,25 @@ export async function toggleLike(
 
   const likeCount = await prisma.like.count({ where: { postId: post.id } });
 
+  if (liked) {
+    await createNotification({
+      recipientId: post.authorId,
+      actorId: user.id,
+      type: "LIKE",
+      postId: post.id,
+    });
+  } else {
+    await removeNotification({
+      recipientId: post.authorId,
+      actorId: user.id,
+      type: "LIKE",
+      postId: post.id,
+    });
+  }
+
   revalidatePath("/");
   revalidatePath("/explore");
+  revalidatePath("/notifications");
   revalidatePath(`/p/${post.id}`);
 
   return ok({ liked, likeCount });

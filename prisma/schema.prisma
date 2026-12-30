@@ -12,6 +12,12 @@ enum MediaType {
   VIDEO
 }
 
+enum NotificationType {
+  LIKE
+  COMMENT
+  FOLLOW
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -28,11 +34,13 @@ model User {
   accounts  Account[]
   sessions  Session[]
   posts     Post[]
-  likes     Like[]
-  bookmarks Bookmark[]
-  comments  Comment[]
-  following Follow[]   @relation("UserFollowing")
-  followers Follow[]   @relation("UserFollowers")
+  likes                 Like[]
+  bookmarks             Bookmark[]
+  comments              Comment[]
+  following             Follow[]       @relation("UserFollowing")
+  followers             Follow[]       @relation("UserFollowers")
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
 }
 
 // Auth.js Prisma Adapter tables (kept for optional Google/GitHub OAuth)
@@ -85,9 +93,10 @@ model Post {
   updatedAt     DateTime  @updatedAt
 
   author    User       @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  likes     Like[]
-  bookmarks Bookmark[]
-  comments  Comment[]
+  likes         Like[]
+  bookmarks     Bookmark[]
+  comments      Comment[]
+  notifications Notification[]
 
   @@index([authorId, createdAt(sort: Desc)])
   @@index([createdAt(sort: Desc)])
@@ -124,8 +133,9 @@ model Comment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  post          Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author        User           @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  notifications Notification[]
 
   @@index([postId, createdAt(sort: Asc)])
 }
@@ -140,4 +150,23 @@ model Follow {
 
   @@id([followerId, followingId])
   @@index([followingId])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  actorId     String
+  type        NotificationType
+  postId      String?
+  commentId   String?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+
+  recipient User     @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User     @relation("NotificationActor", fields: [actorId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt(sort: Desc)])
+  @@index([recipientId, readAt])
 }
