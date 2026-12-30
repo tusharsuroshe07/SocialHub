@@ -9,7 +9,7 @@
 
 ## What's Included
 
-**Social Hub** comes ready to run with everything needed for a modern full-stack visual social app: serverless PostgreSQL on **Neon** via **Prisma 7** (plus an optional offline Docker Postgres profile), **Auth.js v5** authentication with Next.js 16 `proxy.ts` protection, direct signed **Cloudinary** photo/video uploads with orphan cleanup, shared **Zod** validation with **React Hook Form**, **27 Vitest unit tests**, **GitHub Actions CI**, **Docker** multi-stage packaging, loading skeletons, error boundaries, and dynamic SEO routes.
+**Social Hub** comes ready to run with everything needed for a modern full-stack visual social app: serverless PostgreSQL on **Neon** via **Prisma 7** (plus an optional offline Docker Postgres profile), **Auth.js v5** authentication with Next.js 16 `proxy.ts` protection, direct signed **Cloudinary** photo/video uploads with orphan cleanup, **in-app notifications** with unread Bell badge, a public **`/api/health`** check, shared **Zod** validation with **React Hook Form**, **32 Vitest unit tests**, **GitHub Actions CI**, **Docker** multi-stage packaging, loading skeletons, error boundaries, and dynamic SEO routes.
 
 ## Table of Contents
 
@@ -181,6 +181,7 @@ All relations use `onDelete: Cascade` so removing a user or post cleans up depen
 | `Bookmark` | Composite PK `(userId, postId)`, indexed `(userId, createdAt DESC)` | Strictly **private** to the owner |
 | `Comment` | `content` (`VarChar(500)`), indexed `(postId, createdAt ASC)` | Trimmed 1–500 chars; author-only delete |
 | `Follow` | Composite PK `(followerId, followingId)`, indexed `(followingId)` | Self-follow rejected on the server |
+| `Notification` | `recipientId`, `actorId`, `type` (`LIKE \| COMMENT \| FOLLOW`), `postId?`, `commentId?`, `readAt?` | Skips self-actions; deduplicates `LIKE`/`FOLLOW`; recipient-only mark read |
 
 > **Privacy rule:** Public/feed queries in `src/lib/queries/` never select `passwordHash` or `email`.
 
@@ -247,19 +248,20 @@ social-app/
 │   │   ├── robots.ts          # Dynamic crawler rules (blocks private & API routes)
 │   │   ├── sitemap.ts         # Dynamic sitemap for public auth pages
 │   │   ├── (auth)/            # Public /login & /register (logo, tagline, star animation, footer)
-│   │   ├── (app)/             # Protected shell (/, /explore, /search, /create, /p/[id], /u/[username], /settings/profile)
-│   │   └── api/               # Auth.js, /api/uploads/sign, /api/uploads/discard, /api/users/search, /api/posts, /api/posts/[id]/comments
+│   │   ├── (app)/             # Protected shell (/, /explore, /search, /notifications, /create, /p/[id], /u/[username], /settings/profile)
+│   │   └── api/               # Auth.js, /api/health, /api/notifications*, /api/uploads/*, /api/users/search, /api/posts*
 │   ├── components/
 │   │   ├── auth/              # LoginForm, RegisterForm, OAuthButtons, ShootingStars, starfield-login.module.css
 │   │   ├── comments/          # CommentForm, CommentList, DeleteCommentButton
 │   │   ├── layout/            # AppSidebar, MobileHeader, MobileBottomNav, SuggestedRail, ThemeToggle
+│   │   ├── notifications/     # NotificationsClient (activity feed, mark read, Load more)
 │   │   ├── posts/             # PostCard, PostGrid, PostComposer, PostDetailClient, FeedList, LikeButton, BookmarkButton, DeletePostButton
 │   │   ├── profile/           # ProfileHeader, ProfileGridTabs, EditProfileForm, FollowButton, SearchUsersClient
 │   │   ├── shared/            # BrandLogo, MediaUploader, UserAvatar, EmptyState, ErrorState
 │   │   └── ui/                # 14 shadcn/ui primitives (Tailwind v4 + Base UI)
 │   ├── lib/
-│   │   ├── actions/           # auth, profile, follow, posts, likes, bookmarks, comments
-│   │   ├── queries/           # users, posts, comments
+│   │   ├── actions/           # auth, profile, follow, posts, likes, bookmarks, comments, notifications
+│   │   ├── queries/           # users, posts, comments, notifications
 │   │   ├── validations/       # auth, profile, post, comment, upload, cloudinary
 │   │   ├── action-result.ts   # ActionResult<T>, ok, fail, zodFieldErrors
 │   │   ├── auth.config.ts     # Proxy-safe Auth.js config & public origin helper
@@ -267,12 +269,13 @@ social-app/
 │   │   ├── auth.ts            # Full Auth.js setup, adapter override, requireUser()
 │   │   ├── cloudinary.ts      # SDK config, upload signing, best-effort destroy
 │   │   ├── format-time.ts     # Compact Instagram-style timestamps
+│   │   ├── notifications.ts   # Best-effort createNotification / removeNotification helpers
 │   │   ├── prisma.ts          # Singleton Prisma 7 client (@prisma/adapter-pg)
 │   │   └── username.ts        # Username regex & collision-safe slug builder
 │   ├── types/next-auth.d.ts   # Session & JWT module augmentation (id, username)
 │   └── proxy.ts               # Next.js 16 route protection proxy
 │
-└── tests/                     # 6 Vitest suites (27 passing tests)
+└── tests/                     # 7 Vitest suites (32 passing tests)
 ```
 
 ---
@@ -371,6 +374,7 @@ docker run --rm --env-file .env -p 3000:3000 socialhub-app
 | `/` | Protected | Home **Following** feed (`10`/page) + **Suggested for you** rail |
 | `/explore` | Protected | 3-column square discovery grid (`18`/page) with video badges & hover counts |
 | `/search` | Protected | Debounced user search with inline optimistic Follow/Following buttons |
+| `/notifications` | Protected | Activity feed for likes, comments, and new followers with mark-read & Load more |
 | `/create` | Protected | Media-first post composer (required photo/video + optional caption) |
 | `/p/[id]` | Protected | Split-view post detail page with scrollable comments, Like/Bookmark & author delete |
 | `/u/[username]` | Protected | Profile header + **Posts** grid (all users) & private **Saved** grid (owner only) |
@@ -382,6 +386,9 @@ docker run --rm --env-file .env -p 3000:3000 socialhub-app
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
 | `/api/auth/[...nextauth]` | `GET` / `POST` | Auth.js v5 session & OAuth handlers |
+| `/api/health` | `GET` | Public health check verifying Neon `SELECT 1` (`200` / `503`) |
+| `/api/notifications` | `GET` | Cursor-paginated activity feed for the signed-in user |
+| `/api/notifications/unread-count` | `GET` | Unread notification count for the navigation Bell badge |
 | `/api/uploads/sign` | `POST` | Issues short-lived Cloudinary upload signature (blocks video avatars) |
 | `/api/uploads/discard` | `POST` | Deletes unreferenced temp Cloudinary uploads inside `socialhub/*` |
 | `/api/users/search` | `GET` | Live case-insensitive user search (`?q=...`, max 20) |
@@ -408,6 +415,7 @@ docker run --rm --env-file .env -p 3000:3000 socialhub-app
 - Optimistic **Like**, **Bookmark/Save**, and **Follow** toggles with rollback & `sonner` error toasts
 - Race-safe `P2002` / `P2025` handling on rapid double-clicks
 - Split desktop `/p/[id]` post view with paginated **Comments CRUD**
+- **In-app Notifications:** Bell icon with unread count badge (`9+` cap) in sidebar & mobile header for likes, comments, and follows (skips self-actions, deduplicates toggles, cleans up on unlike/unfollow)
 - Private **Saved** tab visible and queried strictly for the profile owner
 
 ### UI/UX & Resilience
@@ -444,7 +452,7 @@ npm run start        # Start production build locally
 npm run lint         # Run ESLint
 npx next typegen     # Generate Next.js 16 route types
 npx tsc --noEmit     # TypeScript strict type check
-npx vitest run       # Run all 27 unit tests
+npx vitest run       # Run all 32 unit tests
 npm run db:seed      # Re-run idempotent Prisma seed
 ```
 
@@ -456,6 +464,7 @@ npm run db:seed      # Re-run idempotent Prisma seed
 - `post-ownership.test.ts` — caption-only rejection, non-owner delete block, owned video cleanup (3 tests)
 - `saved-privacy.test.ts` — prevents querying another user's private bookmarks (2 tests)
 - `upload-discard.test.ts` — rejects non-`socialhub/*` paths and assets still referenced in Neon (3 tests)
+- `notifications.test.ts` — skips self-notifications, deduplicates `LIKE`/`FOLLOW`, enforces recipient-only mark read & scoped mark-all-read (5 tests)
 
 ### GitHub Actions CI
 
