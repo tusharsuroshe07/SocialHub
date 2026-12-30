@@ -15,9 +15,9 @@ export function proxy(request: NextRequest) {
   );
 }
 
-// Run auth guard on app routes while skipping Auth.js endpoints, SEO files, and static assets.
+// Run auth guard on app routes while skipping Auth.js, health check, SEO files, and static assets.
 export const config = {
   matcher: [
-    "/((?!api/auth|robots\\.txt|sitemap\\.xml|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/auth|api/health|robots\\.txt|sitemap\\.xml|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
