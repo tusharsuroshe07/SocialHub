@@ -10,6 +10,14 @@ import { getFollowingFeed } from "@/lib/queries/posts";
 export default async function HomePage() {
   const viewer = await requireUser();
   const feed = await getFollowingFeed({ viewerId: viewer.id, limit: 10 });
+  // Force FeedList to remount on soft navigation/refresh so useState resets to fresh server data.
+  const feedKey = [
+    feed.nextCursor ?? "end",
+    ...feed.items.map(
+      (p) =>
+        `${p.id}:${p.likeCount}:${p.commentCount}:${Number(p.likedByMe)}:${Number(p.bookmarkedByMe)}`
+    ),
+  ].join("|");
 
   return (
     <div className="flex justify-center gap-12">
@@ -35,6 +43,7 @@ export default async function HomePage() {
           />
         ) : (
           <FeedList
+            key={feedKey}
             initialItems={feed.items}
             initialNextCursor={feed.nextCursor}
           />

@@ -9,6 +9,11 @@ import { getExploreGrid } from "@/lib/queries/posts";
 export default async function ExplorePage() {
   await requireUser();
   const page = await getExploreGrid({ limit: 18 });
+  // Force PostGrid to remount when server items, counts, or cursor change.
+  const gridKey = [
+    page.nextCursor ?? "end",
+    ...page.items.map((p) => `${p.id}:${p.likeCount}:${p.commentCount}`),
+  ].join("|");
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -32,6 +37,7 @@ export default async function ExplorePage() {
         />
       ) : (
         <PostGrid
+          key={gridKey}
           initialItems={page.items}
           initialNextCursor={page.nextCursor}
           fetchUrlBase="/api/posts?scope=explore"

@@ -16,6 +16,15 @@ interface ProfileGridTabsProps {
   savedPage?: PaginatedResult<PostGridTile> | null;
 }
 
+/** Builds a React key that resets PostGrid when switching profiles, tabs, or fresh server data. */
+function buildGridKey(prefix: string, page: PaginatedResult<PostGridTile>): string {
+  return [
+    prefix,
+    page.nextCursor ?? "end",
+    ...page.items.map((p) => `${p.id}:${p.likeCount}:${p.commentCount}`),
+  ].join("|");
+}
+
 /**
  * Profile grid tabs:
  * - `Posts` tab is visible to everyone.
@@ -69,6 +78,7 @@ export function ProfileGridTabs({
           />
         ) : (
           <PostGrid
+            key={buildGridKey(`${profileId}:posts`, postsPage)}
             initialItems={postsPage.items}
             initialNextCursor={postsPage.nextCursor}
             fetchUrlBase={`/api/posts?scope=user&userId=${encodeURIComponent(profileId)}`}
@@ -86,6 +96,7 @@ export function ProfileGridTabs({
             />
           ) : (
             <PostGrid
+              key={buildGridKey(`${profileId}:saved`, savedPage)}
               initialItems={savedPage.items}
               initialNextCursor={savedPage.nextCursor}
               fetchUrlBase="/api/posts?scope=saved"
