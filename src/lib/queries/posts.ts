@@ -113,23 +113,21 @@ export async function getFollowingFeed(params: {
   limit?: number;
 }): Promise<PaginatedResult<PostFeedItem>> {
   const limit = Math.min(Math.max(Math.floor(params.limit ?? 10), 1), 30);
-
-  const followingRows = await prisma.follow.findMany({
-    where: { followerId: params.viewerId },
-    select: { followingId: true },
-  });
-
-  const authorIds = [
-    params.viewerId,
-    ...followingRows.map((row) => row.followingId),
-  ];
-
   const afterClause = cursorWhere(params.cursor);
 
+  // Filter followed authors directly in PostgreSQL so loading the Home feed
+  // takes 1 round trip instead of querying `follow.findMany()` first.
   const rows = await prisma.post.findMany({
     where: {
-      authorId: { in: authorIds },
-      ...(afterClause ?? {}),
+      AND: [
+        {
+          OR: [
+            { authorId: params.viewerId },
+            { author: { followers: { some: { followerId: params.viewerId } } } },
+          ],
+        },
+        ...(afterClause ? [afterClause] : []),
+      ],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
