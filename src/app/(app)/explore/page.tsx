@@ -7,12 +7,14 @@ import { requireUser } from "@/lib/auth";
 import { getExploreGrid } from "@/lib/queries/posts";
 
 export default async function ExplorePage() {
-  await requireUser();
-  const page = await getExploreGrid({ limit: 18 });
-  // Force PostGrid to remount when server items, counts, or cursor change.
+  const viewer = await requireUser();
+  const page = await getExploreGrid({ viewerId: viewer.id, limit: 18 });
+  // Force PostGrid to remount when server items, counts, lock state, or cursor change.
   const gridKey = [
     page.nextCursor ?? "end",
-    ...page.items.map((p) => `${p.id}:${p.likeCount}:${p.commentCount}`),
+    ...page.items.map(
+      (p) => `${p.id}:${p.likeCount}:${p.commentCount}:${Number(p.isLocked)}`
+    ),
   ].join("|");
 
   return (

@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     Number.isFinite(rawLimit) && rawLimit >= 1 ? Math.floor(rawLimit) : undefined;
 
   if (scope === "explore") {
-    const page = await getExploreGrid({ cursor, limit });
+    const page = await getExploreGrid({ viewerId: session.user.id, cursor, limit });
     return NextResponse.json(page);
   }
 
@@ -48,7 +48,12 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
-    const page = await getUserGridPosts({ profileUserId: userId, cursor, limit });
+    const page = await getUserGridPosts({
+      profileUserId: userId,
+      viewerId: session.user.id,
+      cursor,
+      limit,
+    });
     return NextResponse.json(page);
   }
 

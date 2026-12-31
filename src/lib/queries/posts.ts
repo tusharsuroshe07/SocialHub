@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { isPostLocked } from "@/lib/time-capsule";
 
 // None of these queries select `passwordHash` or `email` so private account
 // fields are never serialized into feeds, grids, or API responses.
@@ -15,6 +16,8 @@ export interface PostFeedItem {
   caption: string | null;
   mediaUrl: string;
   mediaType: "IMAGE" | "VIDEO";
+  unlockAt: string | null;
+  isLocked: boolean;
   createdAt: string;
   author: PostAuthorDTO;
   likeCount: number;
@@ -29,9 +32,32 @@ export interface PostGridTile {
   mediaUrl: string;
   mediaType: "IMAGE" | "VIDEO";
   caption: string | null;
+  unlockAt: string | null;
+  isLocked: boolean;
+  isOwner: boolean;
   likeCount: number;
   commentCount: number;
   createdAt: string;
+}
+
+/**
+ * Redacts media URL and caption on the server for locked time-capsule posts
+ * viewed by anyone other than the author so secrets never leak in HTML or JSON.
+ */
+function redactCapsuleContent(params: {
+  mediaUrl: string;
+  caption: string | null;
+  unlockAt: Date | null;
+  isOwner: boolean;
+}) {
+  const isLocked = isPostLocked(params.unlockAt);
+  const hideFromViewer = isLocked && !params.isOwner;
+  return {
+    mediaUrl: hideFromViewer ? "" : params.mediaUrl,
+    caption: hideFromViewer ? null : params.caption,
+    unlockAt: params.unlockAt ? params.unlockAt.toISOString() : null,
+    isLocked,
+  };
 }
 
 export interface PaginatedResult<T> {
@@ -112,6 +138,7 @@ export async function getFollowingFeed(params: {
       caption: true,
       mediaUrl: true,
       mediaType: true,
+      unlockAt: true,
       createdAt: true,
       authorId: true,
       author: {
@@ -146,25 +173,34 @@ export async function getFollowingFeed(params: {
   const lastRow = pageRows[pageRows.length - 1];
 
   return {
-    items: pageRows.map((row) => ({
-      id: row.id,
-      caption: row.caption,
-      mediaUrl: row.mediaUrl,
-      mediaType: row.mediaType,
-      createdAt: row.createdAt.toISOString(),
-      author: row.author,
-      likeCount: row._count.likes,
-      commentCount: row._count.comments,
-      likedByMe: row.likes.length > 0,
-      bookmarkedByMe: row.bookmarks.length > 0,
-      isOwner: row.authorId === params.viewerId,
-    })),
+    items: pageRows.map((row) => {
+      const isOwner = row.authorId === params.viewerId;
+      const capsule = redactCapsuleContent({
+        mediaUrl: row.mediaUrl,
+        caption: row.caption,
+        unlockAt: row.unlockAt,
+        isOwner,
+      });
+      return {
+        id: row.id,
+        ...capsule,
+        mediaType: row.mediaType,
+        createdAt: row.createdAt.toISOString(),
+        author: row.author,
+        likeCount: row._count.likes,
+        commentCount: row._count.comments,
+        likedByMe: row.likes.length > 0,
+        bookmarkedByMe: row.bookmarks.length > 0,
+        isOwner,
+      };
+    }),
     nextCursor: hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow.id) : null,
   };
 }
 
 /** Loads recent posts across Social Hub for the 3-column `/explore` discovery grid. */
 export async function getExploreGrid(params: {
+  viewerId?: string;
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostGridTile>> {
@@ -177,9 +213,11 @@ export async function getExploreGrid(params: {
     take: limit + 1,
     select: {
       id: true,
+      authorId: true,
       mediaUrl: true,
       mediaType: true,
       caption: true,
+      unlockAt: true,
       createdAt: true,
       _count: {
         select: {
@@ -195,15 +233,24 @@ export async function getExploreGrid(params: {
   const lastRow = pageRows[pageRows.length - 1];
 
   return {
-    items: pageRows.map((row) => ({
-      id: row.id,
-      mediaUrl: row.mediaUrl,
-      mediaType: row.mediaType,
-      caption: row.caption,
-      likeCount: row._count.likes,
-      commentCount: row._count.comments,
-      createdAt: row.createdAt.toISOString(),
-    })),
+    items: pageRows.map((row) => {
+      const isOwner = Boolean(params.viewerId && row.authorId === params.viewerId);
+      const capsule = redactCapsuleContent({
+        mediaUrl: row.mediaUrl,
+        caption: row.caption,
+        unlockAt: row.unlockAt,
+        isOwner,
+      });
+      return {
+        id: row.id,
+        ...capsule,
+        mediaType: row.mediaType,
+        isOwner,
+        likeCount: row._count.likes,
+        commentCount: row._count.comments,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }),
     nextCursor: hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow.id) : null,
   };
 }
@@ -211,6 +258,7 @@ export async function getExploreGrid(params: {
 /** Loads a specific user's posts for the 3-column profile grid on `/u/[username]`. */
 export async function getUserGridPosts(params: {
   profileUserId: string;
+  viewerId?: string;
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostGridTile>> {
@@ -226,9 +274,11 @@ export async function getUserGridPosts(params: {
     take: limit + 1,
     select: {
       id: true,
+      authorId: true,
       mediaUrl: true,
       mediaType: true,
       caption: true,
+      unlockAt: true,
       createdAt: true,
       _count: {
         select: {
@@ -244,15 +294,24 @@ export async function getUserGridPosts(params: {
   const lastRow = pageRows[pageRows.length - 1];
 
   return {
-    items: pageRows.map((row) => ({
-      id: row.id,
-      mediaUrl: row.mediaUrl,
-      mediaType: row.mediaType,
-      caption: row.caption,
-      likeCount: row._count.likes,
-      commentCount: row._count.comments,
-      createdAt: row.createdAt.toISOString(),
-    })),
+    items: pageRows.map((row) => {
+      const isOwner = Boolean(params.viewerId && row.authorId === params.viewerId);
+      const capsule = redactCapsuleContent({
+        mediaUrl: row.mediaUrl,
+        caption: row.caption,
+        unlockAt: row.unlockAt,
+        isOwner,
+      });
+      return {
+        id: row.id,
+        ...capsule,
+        mediaType: row.mediaType,
+        isOwner,
+        likeCount: row._count.likes,
+        commentCount: row._count.comments,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }),
     nextCursor: hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow.id) : null,
   };
 }
@@ -294,9 +353,11 @@ export async function getSavedGridPosts(params: {
       post: {
         select: {
           id: true,
+          authorId: true,
           mediaUrl: true,
           mediaType: true,
           caption: true,
+          unlockAt: true,
           createdAt: true,
           _count: {
             select: {
@@ -314,21 +375,30 @@ export async function getSavedGridPosts(params: {
   const lastRow = pageRows[pageRows.length - 1];
 
   return {
-    items: pageRows.map((row) => ({
-      id: row.post.id,
-      mediaUrl: row.post.mediaUrl,
-      mediaType: row.post.mediaType,
-      caption: row.post.caption,
-      likeCount: row.post._count.likes,
-      commentCount: row.post._count.comments,
-      createdAt: row.post.createdAt.toISOString(),
-    })),
+    items: pageRows.map((row) => {
+      const isOwner = row.post.authorId === params.viewerId;
+      const capsule = redactCapsuleContent({
+        mediaUrl: row.post.mediaUrl,
+        caption: row.post.caption,
+        unlockAt: row.post.unlockAt,
+        isOwner,
+      });
+      return {
+        id: row.post.id,
+        ...capsule,
+        mediaType: row.post.mediaType,
+        isOwner,
+        likeCount: row.post._count.likes,
+        commentCount: row.post._count.comments,
+        createdAt: row.post.createdAt.toISOString(),
+      };
+    }),
     nextCursor:
       hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow.postId) : null,
   };
 }
 
-/** Loads a single post by ID for the `/p/[id]` detail page (used in Milestone 6). */
+/** Loads a single post by ID for the `/p/[id]` detail page. */
 export async function getPostById(
   postId: string,
   viewerId: string
@@ -340,6 +410,7 @@ export async function getPostById(
       caption: true,
       mediaUrl: true,
       mediaType: true,
+      unlockAt: true,
       createdAt: true,
       authorId: true,
       author: {
@@ -371,10 +442,17 @@ export async function getPostById(
 
   if (!row) return null;
 
+  const isOwner = row.authorId === viewerId;
+  const capsule = redactCapsuleContent({
+    mediaUrl: row.mediaUrl,
+    caption: row.caption,
+    unlockAt: row.unlockAt,
+    isOwner,
+  });
+
   return {
     id: row.id,
-    caption: row.caption,
-    mediaUrl: row.mediaUrl,
+    ...capsule,
     mediaType: row.mediaType,
     createdAt: row.createdAt.toISOString(),
     author: row.author,
@@ -382,6 +460,6 @@ export async function getPostById(
     commentCount: row._count.comments,
     likedByMe: row.likes.length > 0,
     bookmarkedByMe: row.bookmarks.length > 0,
-    isOwner: row.authorId === viewerId,
+    isOwner,
   };
 }

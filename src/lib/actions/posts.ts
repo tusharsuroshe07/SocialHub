@@ -32,6 +32,7 @@ export async function createPost(
         mediaUrl: parsed.data.mediaUrl,
         mediaPublicId: parsed.data.mediaPublicId,
         mediaType: parsed.data.mediaType,
+        unlockAt: parsed.data.unlockAt ?? null,
       },
       select: { id: true },
     });

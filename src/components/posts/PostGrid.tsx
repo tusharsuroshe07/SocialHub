@@ -2,8 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Film, Heart, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
+import {
+  TimeCapsuleCard,
+  TimeCapsuleOwnerBadge,
+} from "@/components/posts/TimeCapsuleCard";
 import { Button } from "@/components/ui/button";
 import type { PaginatedResult, PostGridTile } from "@/lib/queries/posts";
 
@@ -15,13 +20,14 @@ interface PostGridProps {
 
 /**
  * Reusable 3-column square Instagram grid used on `/explore` and `/u/[username]`.
- * Supports video indicator badges, hover engagement counts, and cursor "Load more".
+ * Supports Time-Capsule lock teasers, video indicator badges, hover counts, and "Load more".
  */
 export function PostGrid({
   initialItems,
   initialNextCursor,
   fetchUrlBase,
 }: PostGridProps) {
+  const router = useRouter();
   const [items, setItems] = React.useState(initialItems);
   const [nextCursor, setNextCursor] = React.useState(initialNextCursor);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -56,43 +62,62 @@ export function PostGrid({
             href={`/p/${tile.id}`}
             className="group relative aspect-square overflow-hidden bg-muted"
           >
-            {tile.mediaType === "VIDEO" ? (
-              <video
-                src={tile.mediaUrl}
-                muted
-                playsInline
-                preload="metadata"
-                className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+            {tile.isLocked && tile.unlockAt && !tile.isOwner ? (
+              <TimeCapsuleCard
+                unlockAt={tile.unlockAt}
+                mediaType={tile.mediaType}
+                variant="grid"
+                onUnlock={() => router.refresh()}
               />
             ) : (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={tile.mediaUrl}
-                alt={tile.caption ?? "Post media"}
-                loading="lazy"
-                className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
+              <>
+                {tile.isLocked && tile.unlockAt && tile.isOwner ? (
+                  <TimeCapsuleOwnerBadge
+                    unlockAt={tile.unlockAt}
+                    compact
+                    onUnlock={() => router.refresh()}
+                  />
+                ) : null}
+
+                {tile.mediaType === "VIDEO" ? (
+                  <video
+                    src={tile.mediaUrl}
+                    muted
+                    playsInline
+                    preload="metadata"
+                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={tile.mediaUrl}
+                    alt={tile.caption ?? "Post media"}
+                    loading="lazy"
+                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                )}
+
+                {tile.mediaType === "VIDEO" ? (
+                  <span
+                    aria-label="Video post"
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
+                  >
+                    <Film className="size-3.5" />
+                  </span>
+                ) : null}
+
+                <div className="absolute inset-0 flex items-center justify-center gap-4 bg-black/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <span className="flex items-center gap-1">
+                    <Heart className="size-4 fill-white" />
+                    {tile.likeCount}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <MessageCircle className="size-4 fill-white" />
+                    {tile.commentCount}
+                  </span>
+                </div>
+              </>
             )}
-
-            {tile.mediaType === "VIDEO" ? (
-              <span
-                aria-label="Video post"
-                className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
-              >
-                <Film className="size-3.5" />
-              </span>
-            ) : null}
-
-            <div className="absolute inset-0 flex items-center justify-center gap-4 bg-black/45 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
-              <span className="flex items-center gap-1">
-                <Heart className="size-4 fill-white" />
-                {tile.likeCount}
-              </span>
-              <span className="flex items-center gap-1">
-                <MessageCircle className="size-4 fill-white" />
-                {tile.commentCount}
-              </span>
-            </div>
           </Link>
         ))}
       </div>

@@ -89,6 +89,7 @@ model Post {
   mediaUrl      String
   mediaPublicId String
   mediaType     MediaType
+  unlockAt      DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

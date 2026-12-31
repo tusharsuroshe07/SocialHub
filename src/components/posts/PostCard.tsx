@@ -10,6 +10,10 @@ import { DeletePostButton } from "@/components/posts/DeletePostButton";
 import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
 import { EditCaptionButton } from "@/components/posts/EditCaptionButton";
 import { LikeButton } from "@/components/posts/LikeButton";
+import {
+  TimeCapsuleCard,
+  TimeCapsuleOwnerBadge,
+} from "@/components/posts/TimeCapsuleCard";
 import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { formatRelativeTime } from "@/lib/format-time";
@@ -22,12 +26,13 @@ interface PostCardProps {
 
 /**
  * Instagram-style vertical feed card displaying author header, photo/video,
- * optimistic Like & Bookmark toggles, double-tap to like, copy link, caption,
- * and comments link.
+ * Time-Capsule countdown teaser when locked, optimistic Like & Bookmark toggles,
+ * double-tap to like, copy link, caption, and comments link.
  */
 export function PostCard({ post, onDeleted }: PostCardProps) {
   const router = useRouter();
   const [caption, setCaption] = React.useState(post.caption);
+  const lockedForViewer = post.isLocked && !post.isOwner;
   const { liked, likeCount, isPending, toggle, likeOnly } = usePostLike(
     post.id,
     post.likedByMe,
@@ -70,34 +75,57 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
       </header>
 
       <div className="relative w-full bg-black">
-        {post.mediaType === "VIDEO" ? (
-          <video
-            src={post.mediaUrl}
-            controls
-            playsInline
-            preload="metadata"
-            className="max-h-[580px] w-full bg-black object-contain"
-          />
-        ) : (
-          <DoubleTapHeartFrame
-            onDoubleTap={likeOnly}
-            onSingleTap={() => router.push(`/p/${post.id}`)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={post.mediaUrl}
-              alt={caption ?? `Post by @${post.author.username}`}
-              className="aspect-square max-h-[580px] w-full object-cover"
-              loading="lazy"
+        {post.isLocked && post.unlockAt && !post.isOwner ? (
+          <Link href={`/p/${post.id}`} className="block">
+            <TimeCapsuleCard
+              unlockAt={post.unlockAt}
+              mediaType={post.mediaType}
+              variant="feed"
+              onUnlock={() => router.refresh()}
             />
-          </DoubleTapHeartFrame>
+          </Link>
+        ) : (
+          <>
+            {post.isLocked && post.unlockAt && post.isOwner ? (
+              <TimeCapsuleOwnerBadge
+                unlockAt={post.unlockAt}
+                onUnlock={() => router.refresh()}
+              />
+            ) : null}
+            {post.mediaType === "VIDEO" ? (
+              <video
+                src={post.mediaUrl}
+                controls
+                playsInline
+                preload="metadata"
+                className="max-h-[580px] w-full bg-black object-contain"
+              />
+            ) : (
+              <DoubleTapHeartFrame
+                onDoubleTap={likeOnly}
+                onSingleTap={() => router.push(`/p/${post.id}`)}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={post.mediaUrl}
+                  alt={caption ?? `Post by @${post.author.username}`}
+                  className="aspect-square max-h-[580px] w-full object-cover"
+                  loading="lazy"
+                />
+              </DoubleTapHeartFrame>
+            )}
+          </>
         )}
       </div>
 
       <div className="space-y-2 px-3.5 py-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4 text-foreground">
-            <LikeButton liked={liked} disabled={isPending} onToggle={toggle} />
+            <LikeButton
+              liked={liked}
+              disabled={isPending || lockedForViewer}
+              onToggle={toggle}
+            />
             <Link
               href={`/p/${post.id}`}
               aria-label="Comments"
@@ -117,7 +145,17 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
           {likeCount} {likeCount === 1 ? "like" : "likes"}
         </p>
 
-        {caption ? (
+        {lockedForViewer ? (
+          <p className="text-sm text-muted-foreground">
+            <Link
+              href={`/u/${post.author.username}`}
+              className="mr-1.5 font-semibold text-foreground hover:opacity-80"
+            >
+              {post.author.username}
+            </Link>
+            sealed a Time Capsule. Save it to come back when it unlocks.
+          </p>
+        ) : caption ? (
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
             <Link
               href={`/u/${post.author.username}`}

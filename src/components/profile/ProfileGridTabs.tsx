@@ -21,7 +21,9 @@ function buildGridKey(prefix: string, page: PaginatedResult<PostGridTile>): stri
   return [
     prefix,
     page.nextCursor ?? "end",
-    ...page.items.map((p) => `${p.id}:${p.likeCount}:${p.commentCount}`),
+    ...page.items.map(
+      (p) => `${p.id}:${p.likeCount}:${p.commentCount}:${Number(p.isLocked)}`
+    ),
   ].join("|");
 }
 

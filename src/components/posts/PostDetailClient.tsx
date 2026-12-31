@@ -12,6 +12,10 @@ import { DeletePostButton } from "@/components/posts/DeletePostButton";
 import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
 import { EditCaptionButton } from "@/components/posts/EditCaptionButton";
 import { LikeButton } from "@/components/posts/LikeButton";
+import {
+  TimeCapsuleCard,
+  TimeCapsuleOwnerBadge,
+} from "@/components/posts/TimeCapsuleCard";
 import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { formatRelativeTime } from "@/lib/format-time";
@@ -25,8 +29,9 @@ interface PostDetailClientProps {
 
 /**
  * Instagram-style split desktop view for `/p/[id]`:
- * Media fills the left panel; author header, caption, scrollable comments,
- * Like/Bookmark/Copy link actions, and comment composer live on the right.
+ * Media (or locked Time-Capsule teaser) fills the left panel; author header,
+ * caption, scrollable comments, Like/Bookmark/Copy link actions, and comment
+ * composer live on the right.
  */
 export function PostDetailClient({
   post,
@@ -34,6 +39,7 @@ export function PostDetailClient({
 }: PostDetailClientProps) {
   const router = useRouter();
   const [caption, setCaption] = React.useState(post.caption);
+  const lockedForViewer = post.isLocked && !post.isOwner;
   const { liked, likeCount, isPending, toggle, likeOnly } = usePostLike(
     post.id,
     post.likedByMe,
@@ -49,26 +55,43 @@ export function PostDetailClient({
 
   return (
     <article className="mx-auto grid max-w-5xl overflow-hidden rounded-xl border border-border bg-card md:min-h-[540px] md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)]">
-      <div className="flex items-center justify-center bg-black">
-        {post.mediaType === "VIDEO" ? (
-          <video
-            src={post.mediaUrl}
-            controls
-            playsInline
-            className="max-h-[75vh] w-full bg-black object-contain"
+      <div className="relative flex items-center justify-center bg-black">
+        {post.isLocked && post.unlockAt && !post.isOwner ? (
+          <TimeCapsuleCard
+            unlockAt={post.unlockAt}
+            mediaType={post.mediaType}
+            variant="detail"
+            onUnlock={() => router.refresh()}
           />
         ) : (
-          <DoubleTapHeartFrame
-            onDoubleTap={likeOnly}
-            className="flex h-full w-full items-center justify-center"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={post.mediaUrl}
-              alt={caption ?? `Post by @${post.author.username}`}
-              className="max-h-[75vh] w-full object-contain"
-            />
-          </DoubleTapHeartFrame>
+          <>
+            {post.isLocked && post.unlockAt && post.isOwner ? (
+              <TimeCapsuleOwnerBadge
+                unlockAt={post.unlockAt}
+                onUnlock={() => router.refresh()}
+              />
+            ) : null}
+            {post.mediaType === "VIDEO" ? (
+              <video
+                src={post.mediaUrl}
+                controls
+                playsInline
+                className="max-h-[75vh] w-full bg-black object-contain"
+              />
+            ) : (
+              <DoubleTapHeartFrame
+                onDoubleTap={likeOnly}
+                className="flex h-full w-full items-center justify-center"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={post.mediaUrl}
+                  alt={caption ?? `Post by @${post.author.username}`}
+                  className="max-h-[75vh] w-full object-contain"
+                />
+              </DoubleTapHeartFrame>
+            )}
+          </>
         )}
       </div>
 
@@ -101,7 +124,12 @@ export function PostDetailClient({
         </header>
 
         <div className="max-h-[420px] flex-1 space-y-4 overflow-y-auto px-4 py-4 md:max-h-[52vh]">
-          {caption ? (
+          {lockedForViewer ? (
+            <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
+              This Time Capsule is still sealed. Its photo, caption, likes, and
+              comments will unlock automatically when the countdown ends.
+            </p>
+          ) : caption ? (
             <div className="flex items-start gap-2.5 text-sm">
               <Link href={`/u/${post.author.username}`} className="shrink-0">
                 <UserAvatar
@@ -145,7 +173,11 @@ export function PostDetailClient({
         <div className="space-y-1.5 border-t border-border px-4 py-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <LikeButton liked={liked} disabled={isPending} onToggle={toggle} />
+              <LikeButton
+                liked={liked}
+                disabled={isPending || lockedForViewer}
+                onToggle={toggle}
+              />
               <MessageCircle className="size-6 text-foreground" />
               <CopyLinkButton postId={post.id} />
             </div>
@@ -162,10 +194,16 @@ export function PostDetailClient({
           </p>
         </div>
 
-        <CommentForm
-          postId={post.id}
-          onCreated={(comment) => setComments((prev) => [...prev, comment])}
-        />
+        {lockedForViewer ? (
+          <div className="border-t border-border px-4 py-3 text-center text-xs text-muted-foreground">
+            Comments unlock when this Time Capsule opens.
+          </div>
+        ) : (
+          <CommentForm
+            postId={post.id}
+            onCreated={(comment) => setComments((prev) => [...prev, comment])}
+          />
+        )}
       </div>
     </article>
   );

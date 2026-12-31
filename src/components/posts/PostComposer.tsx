@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   MediaUploader,
@@ -10,6 +10,7 @@ import {
 } from "@/components/shared/MediaUploader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createPost } from "@/lib/actions/posts";
@@ -18,18 +19,37 @@ interface PostComposerProps {
   username: string;
 }
 
+/** Formats a Date for an HTML `<input type="datetime-local">` value in local time. */
+function toDatetimeLocalValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 /**
  * Media-first Instagram composer:
  * 1. User MUST upload an image or video via Cloudinary (`MediaUploader`)
  * 2. Optional caption (up to 2,200 chars)
- * 3. Publishes via `createPost` Server Action and redirects to the Home feed
+ * 3. Optional Time-Capsule unlock date (locks media & caption until then)
+ * 4. Publishes via `createPost` Server Action and redirects to the Home feed
  */
 export function PostComposer({ username }: PostComposerProps) {
   const router = useRouter();
   const [media, setMedia] = React.useState<UploadedMedia | null>(null);
   const [caption, setCaption] = React.useState("");
+  const [isCapsule, setIsCapsule] = React.useState(false);
+  const [unlockLocal, setUnlockLocal] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  function applyPreset(hoursFromNow: number) {
+    setIsCapsule(true);
+    setUnlockLocal(
+      toDatetimeLocalValue(new Date(Date.now() + hoursFromNow * 3_600_000))
+    );
+    setError(null);
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,6 +60,20 @@ export function PostComposer({ username }: PostComposerProps) {
       return;
     }
 
+    let unlockAtIso: string | undefined;
+    if (isCapsule) {
+      if (!unlockLocal) {
+        setError("Choose when this Time Capsule should unlock, or turn it off.");
+        return;
+      }
+      const parsed = new Date(unlockLocal);
+      if (Number.isNaN(parsed.getTime())) {
+        setError("Please choose a valid unlock date and time.");
+        return;
+      }
+      unlockAtIso = parsed.toISOString();
+    }
+
     setSubmitting(true);
     try {
       const result = await createPost({
@@ -47,6 +81,7 @@ export function PostComposer({ username }: PostComposerProps) {
         mediaUrl: media.mediaUrl,
         mediaPublicId: media.mediaPublicId,
         mediaType: media.mediaType,
+        unlockAt: unlockAtIso,
       });
 
       if (!result.ok) {
@@ -55,7 +90,7 @@ export function PostComposer({ username }: PostComposerProps) {
         return;
       }
 
-      toast.success("Post shared!");
+      toast.success(isCapsule ? "Time Capsule sealed!" : "Post shared!");
       router.push("/");
       router.refresh();
     } finally {
@@ -105,6 +140,89 @@ export function PostComposer({ username }: PostComposerProps) {
             />
           </div>
 
+          <div className="space-y-3 rounded-xl border border-border bg-muted/35 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-sm font-medium">
+                  <Lock className="size-4 text-purple-500" />
+                  <span>Time Capsule</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Lock this post until a future date. Followers see a live
+                  countdown—media and caption stay hidden until it unlocks.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={isCapsule ? "default" : "outline"}
+                disabled={submitting}
+                onClick={() => {
+                  const next = !isCapsule;
+                  setIsCapsule(next);
+                  if (next && !unlockLocal) {
+                    setUnlockLocal(
+                      toDatetimeLocalValue(new Date(Date.now() + 24 * 3_600_000))
+                    );
+                  }
+                  setError(null);
+                }}
+              >
+                {isCapsule ? "On" : "Off"}
+              </Button>
+            </div>
+
+            {isCapsule ? (
+              <div className="space-y-2.5 pt-1">
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={submitting}
+                    onClick={() => applyPreset(1)}
+                  >
+                    In 1 hour
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={submitting}
+                    onClick={() => applyPreset(24)}
+                  >
+                    Tomorrow
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={submitting}
+                    onClick={() => applyPreset(24 * 7)}
+                  >
+                    In 7 days
+                  </Button>
+                </div>
+
+                <div className="space-y-1">
+                  <Label htmlFor="unlockAt" className="text-xs">
+                    Unlock date &amp; time
+                  </Label>
+                  <Input
+                    id="unlockAt"
+                    type="datetime-local"
+                    value={unlockLocal}
+                    onChange={(e) => {
+                      setUnlockLocal(e.target.value);
+                      setError(null);
+                    }}
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
           {error ? (
             <p className="rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
               {error}
@@ -124,8 +242,10 @@ export function PostComposer({ username }: PostComposerProps) {
               {submitting ? (
                 <>
                   <Loader2 className="mr-1.5 size-4 animate-spin" />
-                  Sharing...
+                  {isCapsule ? "Sealing..." : "Sharing..."}
                 </>
+              ) : isCapsule ? (
+                "Seal Capsule"
               ) : (
                 "Share"
               )}

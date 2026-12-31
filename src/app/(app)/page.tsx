@@ -15,7 +15,7 @@ export default async function HomePage() {
     feed.nextCursor ?? "end",
     ...feed.items.map(
       (p) =>
-        `${p.id}:${p.likeCount}:${p.commentCount}:${Number(p.likedByMe)}:${Number(p.bookmarkedByMe)}`
+        `${p.id}:${p.likeCount}:${p.commentCount}:${Number(p.likedByMe)}:${Number(p.bookmarkedByMe)}:${Number(p.isLocked)}`
     ),
   ].join("|");
 

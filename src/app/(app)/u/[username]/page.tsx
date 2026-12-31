@@ -21,7 +21,11 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
 
   // Only query private Saved bookmarks when the signed-in user owns this profile.
   const [postsPage, savedPage] = await Promise.all([
-    getUserGridPosts({ profileUserId: profile.id, limit: 18 }),
+    getUserGridPosts({
+      profileUserId: profile.id,
+      viewerId: viewer.id,
+      limit: 18,
+    }),
     profile.isOwner
       ? getSavedGridPosts({
           profileUserId: profile.id,

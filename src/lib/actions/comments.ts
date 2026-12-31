@@ -6,6 +6,7 @@ import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result
 import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import type { CommentDTO } from "@/lib/queries/comments";
+import { isPostLocked } from "@/lib/time-capsule";
 import { commentSchema } from "@/lib/validations/comment";
 
 /** Creates a validated comment on an existing post and returns the created DTO. */
@@ -28,10 +29,15 @@ export async function createComment(
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, unlockAt: true },
   });
   if (!post) {
     return fail("Post not found.");
+  }
+
+  // Prevent commenting on someone else's locked time capsule before it opens.
+  if (post.authorId !== user.id && isPostLocked(post.unlockAt)) {
+    return fail("This time capsule is still locked.");
   }
 
   const created = await prisma.comment.create({
