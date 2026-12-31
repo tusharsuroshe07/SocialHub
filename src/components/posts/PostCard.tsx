@@ -22,6 +22,8 @@ import type { PostFeedItem } from "@/lib/queries/posts";
 
 interface PostCardProps {
   post: PostFeedItem;
+  /** Eager-load the first visible feed photo to improve Largest Contentful Paint (LCP). */
+  priority?: boolean;
   onDeleted?: (postId: string) => void;
 }
 
@@ -30,7 +32,7 @@ interface PostCardProps {
  * Time-Capsule countdown teaser when locked, optimistic Like & Bookmark toggles,
  * double-tap to like, copy link, caption, and comments link.
  */
-export function PostCard({ post, onDeleted }: PostCardProps) {
+export function PostCard({ post, priority = false, onDeleted }: PostCardProps) {
   const router = useRouter();
   const [caption, setCaption] = React.useState(post.caption);
   const lockedForViewer = post.isLocked && !post.isOwner;
@@ -112,7 +114,8 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
                   src={getFeedImageUrl(post.mediaUrl)}
                   alt={caption ?? `Post by @${post.author.username}`}
                   className="aspect-square max-h-[580px] w-full object-cover"
-                  loading="lazy"
+                  loading={priority ? "eager" : "lazy"}
+                  fetchPriority={priority ? "high" : "auto"}
                 />
               </DoubleTapHeartFrame>
             )}

@@ -173,10 +173,11 @@ export function FeedList({ initialItems, initialNextCursor }: FeedListProps) {
       ) : null}
 
       <div className="space-y-6">
-        {items.map((post) => (
+        {items.map((post, index) => (
           <PostCard
             key={`${post.id}:${Number(post.isLocked)}`}
             post={post}
+            priority={index === 0}
             onDeleted={handleDeleted}
           />
         ))}
