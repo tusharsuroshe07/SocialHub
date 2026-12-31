@@ -16,6 +16,7 @@ import {
 } from "@/components/posts/TimeCapsuleCard";
 import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { getFeedImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { PostFeedItem } from "@/lib/queries/posts";
 
@@ -95,6 +96,7 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
             {post.mediaType === "VIDEO" ? (
               <video
                 src={post.mediaUrl}
+                poster={getVideoPosterUrl(post.mediaUrl, "feed") ?? undefined}
                 controls
                 playsInline
                 preload="metadata"
@@ -107,7 +109,7 @@ export function PostCard({ post, onDeleted }: PostCardProps) {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={post.mediaUrl}
+                  src={getFeedImageUrl(post.mediaUrl)}
                   alt={caption ?? `Post by @${post.author.username}`}
                   className="aspect-square max-h-[580px] w-full object-cover"
                   loading="lazy"

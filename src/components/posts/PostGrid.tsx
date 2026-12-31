@@ -10,6 +10,7 @@ import {
   TimeCapsuleOwnerBadge,
 } from "@/components/posts/TimeCapsuleCard";
 import { Button } from "@/components/ui/button";
+import { getGridImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import type { PaginatedResult, PostGridTile } from "@/lib/queries/posts";
 
 interface PostGridProps {
@@ -80,17 +81,27 @@ export function PostGrid({
                 ) : null}
 
                 {tile.mediaType === "VIDEO" ? (
-                  <video
-                    src={tile.mediaUrl}
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-                  />
+                  getVideoPosterUrl(tile.mediaUrl, "grid") ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={getVideoPosterUrl(tile.mediaUrl, "grid")!}
+                      alt={tile.caption ?? "Video post thumbnail"}
+                      loading="lazy"
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  ) : (
+                    <video
+                      src={tile.mediaUrl}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  )
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={tile.mediaUrl}
+                    src={getGridImageUrl(tile.mediaUrl)}
                     alt={tile.caption ?? "Post media"}
                     loading="lazy"
                     className="size-full object-cover transition-transform duration-300 group-hover:scale-105"

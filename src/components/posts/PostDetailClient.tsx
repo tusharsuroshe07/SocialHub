@@ -18,6 +18,7 @@ import {
 } from "@/components/posts/TimeCapsuleCard";
 import { usePostLike } from "@/components/posts/usePostLike";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { getFeedImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { CommentDTO } from "@/lib/queries/comments";
 import type { PaginatedResult, PostFeedItem } from "@/lib/queries/posts";
@@ -74,6 +75,7 @@ export function PostDetailClient({
             {post.mediaType === "VIDEO" ? (
               <video
                 src={post.mediaUrl}
+                poster={getVideoPosterUrl(post.mediaUrl, "feed") ?? undefined}
                 controls
                 playsInline
                 className="max-h-[75vh] w-full bg-black object-contain"
@@ -85,7 +87,7 @@ export function PostDetailClient({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={post.mediaUrl}
+                  src={getFeedImageUrl(post.mediaUrl)}
                   alt={caption ?? `Post by @${post.author.username}`}
                   className="max-h-[75vh] w-full object-contain"
                 />
