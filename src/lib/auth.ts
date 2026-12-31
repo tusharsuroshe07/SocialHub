@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { cache } from "react";
 import bcrypt from "bcryptjs";
 import NextAuth, { type NextAuthConfig } from "next-auth";
 import type { Adapter, AdapterUser } from "next-auth/adapters";
@@ -151,10 +152,11 @@ export interface AuthenticatedUser {
 
 /**
  * Server-side auth guard for Server Components and Server Actions.
- * Always re-reads the user row from PostgreSQL so profile edits (username, avatar)
- * take effect immediately even before the JWT refreshes.
+ * Wrapped in React `cache()` so multiple calls within a single request
+ * (e.g., `AppLayout` + `HomePage`) share one `auth()` and Neon user lookup.
+ * Still re-reads PostgreSQL on every new request so profile edits take effect immediately.
  */
-export async function requireUser(): Promise<AuthenticatedUser> {
+export const requireUser = cache(async (): Promise<AuthenticatedUser> => {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) {
@@ -176,4 +178,4 @@ export async function requireUser(): Promise<AuthenticatedUser> {
   }
 
   return user;
-}
+});
