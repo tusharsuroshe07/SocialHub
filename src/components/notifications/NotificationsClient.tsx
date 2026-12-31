@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Heart, Loader2, MessageCircle, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { useUnreadNotifications } from "@/components/layout/UnreadNotificationsProvider";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Button } from "@/components/ui/button";
@@ -53,6 +54,7 @@ export function NotificationsClient({
   initialNextCursor,
 }: NotificationsClientProps) {
   const router = useRouter();
+  const { refreshUnreadCount } = useUnreadNotifications();
   const [items, setItems] = React.useState(initialItems);
   const [nextCursor, setNextCursor] = React.useState(initialNextCursor);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -75,6 +77,7 @@ export function NotificationsClient({
       if (!result.ok) {
         toast.error(result.error);
       } else {
+        void refreshUnreadCount();
         router.refresh();
       }
     }
@@ -97,6 +100,7 @@ export function NotificationsClient({
         return;
       }
       toast.success("All notifications marked as read.");
+      void refreshUnreadCount();
       router.refresh();
     });
   }

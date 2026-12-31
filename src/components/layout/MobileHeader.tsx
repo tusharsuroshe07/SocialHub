@@ -1,13 +1,13 @@
+"use client";
+
 import Link from "next/link";
 import { Bell, Search } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { useUnreadNotifications } from "@/components/layout/UnreadNotificationsProvider";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 
-interface MobileHeaderProps {
-  unreadCount?: number;
-}
-
-export function MobileHeader({ unreadCount = 0 }: MobileHeaderProps) {
+export function MobileHeader() {
+  const { unreadCount } = useUnreadNotifications();
   const badgeLabel = unreadCount > 9 ? "9+" : String(unreadCount);
 
   return (

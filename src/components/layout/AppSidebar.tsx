@@ -13,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { useUnreadNotifications } from "@/components/layout/UnreadNotificationsProvider";
 import { BrandLogo } from "@/components/shared/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { signOutAction } from "@/lib/actions/auth";
@@ -20,11 +21,11 @@ import { cn } from "@/lib/utils";
 
 interface AppSidebarProps {
   username?: string;
-  unreadCount?: number;
 }
 
-export function AppSidebar({ username, unreadCount = 0 }: AppSidebarProps) {
+export function AppSidebar({ username }: AppSidebarProps) {
   const pathname = usePathname();
+  const { unreadCount } = useUnreadNotifications();
   const profileHref = username ? `/u/${username}` : "/settings/profile";
   const badgeLabel = unreadCount > 9 ? "9+" : String(unreadCount);
 
