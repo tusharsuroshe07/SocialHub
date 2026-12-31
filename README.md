@@ -9,7 +9,7 @@
 
 ## What's Included
 
-**Social Hub** comes ready to run with everything needed for a modern full-stack visual social app: serverless PostgreSQL on **Neon** via **Prisma 7** (plus an optional offline Docker Postgres profile), **Auth.js v5** authentication with Next.js 16 `proxy.ts` protection, direct signed **Cloudinary** photo/video uploads with orphan cleanup, **Time-Capsule Posts** (server-redacted until unlock), live **Following feed refresh**, **Followers/Following modals**, **double-tap to like**, **copy link**, **edit caption**, **live in-app notification badge**, a public **`/api/health`** check, shared **Zod** validation with **React Hook Form**, **46 Vitest unit tests**, **GitHub Actions CI**, **Docker** multi-stage packaging, loading skeletons, error boundaries, and dynamic SEO routes.
+**Social Hub** comes ready to run with everything needed for a modern full-stack visual social app: serverless PostgreSQL on **Neon** via **Prisma 7** (plus an optional offline Docker Postgres profile), **Auth.js v5** authentication with Next.js 16 `proxy.ts` protection, direct signed **Cloudinary** photo/video uploads with `f_auto,q_auto` optimization and orphan cleanup, **Time-Capsule Posts** (server-redacted until unlock), live **Following feed refresh**, **Followers/Following modals**, **double-tap to like**, **copy link**, **edit caption**, **live in-app notification badge**, a public **`/api/health`** check, shared **Zod** validation with **React Hook Form**, **51 Vitest unit tests**, **GitHub Actions CI**, **Docker** multi-stage packaging, loading skeletons, error boundaries, and dynamic SEO routes.
 
 ## Table of Contents
 
@@ -266,8 +266,9 @@ social-app/
 │   │   ├── action-result.ts   # ActionResult<T>, ok, fail, zodFieldErrors
 │   │   ├── auth.config.ts     # Proxy-safe Auth.js config & public origin helper
 │   │   ├── auth-providers.ts  # Env-gated OAuth provider flags
-│   │   ├── auth.ts            # Full Auth.js setup, adapter override, requireUser()
+│   │   ├── auth.ts            # Full Auth.js setup, adapter override, React cache() requireUser()
 │   │   ├── cloudinary.ts      # SDK config, upload signing, best-effort destroy
+│   │   ├── cloudinary-url.ts  # f_auto,q_auto resize & video frame-0 poster URL helpers
 │   │   ├── format-time.ts     # Compact Instagram-style timestamps
 │   │   ├── notifications.ts   # Best-effort createNotification / removeNotification helpers
 │   │   ├── prisma.ts          # Singleton Prisma 7 client (@prisma/adapter-pg)
@@ -276,7 +277,7 @@ social-app/
 │   ├── types/next-auth.d.ts   # Session & JWT module augmentation (id, username)
 │   └── proxy.ts               # Next.js 16 route protection proxy
 │
-└── tests/                     # 9 Vitest suites (46 passing tests)
+└── tests/                     # 11 Vitest suites (51 passing tests)
 ```
 
 ---
@@ -420,8 +421,10 @@ docker run -d --name socialhub-app --env-file .env -p 3000:3000 socialhub-app
 ### Visual Media & Feeds
 - Media-required posts (`IMAGE` up to `5 MB`, `MP4/WebM` up to `25 MB`; avatars image-only up to `3 MB`)
 - Direct signed Cloudinary uploads with automatic discard cleanup on replace/remove
+- Optimized delivery via `cloudinary-url.ts` (`f_auto,q_auto` resized images + frame-0 `.jpg` video posters in grids) and eager `fetchPriority="high"` loading on the top feed photo
 - **Time-Capsule Posts:** optionally lock a photo or video until a future date (`1 min`–`1 year`); server redacts `mediaUrl` and `caption` for non-owners until `unlockAt` passes, showing a live countdown teaser that refreshes automatically on unlock
-- Home Following feed with manual **Refresh** button, 30s/focus polling, sticky **"New posts available"** pill, and duplicate-safe cursor pagination
+- Single-query relational **Home Following feed** (`AND`/`OR` Prisma filter, no separate `follow.findMany()` round trip) with manual **Refresh** button, 30s/focus polling, sticky **"New posts available"** pill, and duplicate-safe cursor pagination
+- Request-scoped `requireUser()` memoization via React `cache()` (halves auth DB lookups per page load)
 - 3-column `/explore` grid, 3-column profile grids, and `key`-based state resets on soft navigation/refresh
 
 ### Engagement & Privacy
@@ -467,7 +470,7 @@ npm run start        # Start production build locally
 npm run lint         # Run ESLint
 npx next typegen     # Generate Next.js 16 route types
 npx tsc --noEmit     # TypeScript strict type check
-npx vitest run       # Run all 46 unit tests
+npx vitest run       # Run all 51 unit tests
 npm run db:seed      # Re-run idempotent Prisma seed
 ```
 
@@ -482,6 +485,8 @@ npm run db:seed      # Re-run idempotent Prisma seed
 - `notifications.test.ts` — skips self-notifications, deduplicates `LIKE`/`FOLLOW`, enforces recipient-only mark read & scoped mark-all-read (5 tests)
 - `connections.test.ts` — enforces field privacy, maps `isFollowing`/`isSelf`, and paginates followers/following via composite cursor (3 tests)
 - `time-capsule.test.ts` — lock/countdown helpers, `unlockAt` range validation, server-side media/caption redaction, owner preview, unlock reveal, and locked like/comment guards (8 tests)
+- `cloudinary-url.test.ts` — `f_auto,q_auto` feed/grid transforms, no-duplicate guard, frame-0 `.jpg` video posters, and safe fallback on non-Cloudinary URLs (4 tests)
+- `following-feed.test.ts` — verifies single-query relational `AND`/`OR` feed filtering without calling `follow.findMany()` (1 test)
 
 ### GitHub Actions CI
 
