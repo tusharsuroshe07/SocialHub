@@ -356,10 +356,19 @@ Open **`http://localhost:3000`** *(unauthenticated visitors redirect to `/login`
 
 ```bash
 docker build -t socialhub-app .
-docker run --rm --env-file .env -p 3000:3000 socialhub-app
+docker run -d --name socialhub-app --env-file .env -p 3000:3000 socialhub-app
 ```
 
-*(Or with Compose: `docker compose --profile prod up --build`. If port `3000` is occupied, map another host port such as `-p 3005:3000`.)*
+> **Note:** Running without `--rm` keeps `socialhub-app` listed in Docker Desktop after you stop it (if you pass `--rm`, Docker automatically deletes the container as soon as it stops).
+>
+> - Start / stop anytime: `docker start socialhub-app` / `docker stop socialhub-app`
+> - Rebuild after code changes (Docker images don't auto-reload):
+>   ```bash
+>   docker rm -f socialhub-app
+>   docker build -t socialhub-app .
+>   docker run -d --name socialhub-app --env-file .env -p 3000:3000 socialhub-app
+>   ```
+> - Or with Compose: `docker compose --profile prod up --build` *(if port `3000` is occupied, map another host port such as `-p 3005:3000`)*.
 
 ---
 
