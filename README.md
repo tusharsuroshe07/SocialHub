@@ -9,7 +9,7 @@
 
 ## What's Included
 
-**Social Hub** comes ready to run with everything needed for a modern full-stack visual social app: serverless PostgreSQL on **Neon** via **Prisma 7** (plus an optional offline Docker Postgres profile), **Auth.js v5** authentication with Next.js 16 `proxy.ts` protection, direct signed **Cloudinary** photo/video uploads with orphan cleanup, **in-app notifications** with unread Bell badge, a public **`/api/health`** check, shared **Zod** validation with **React Hook Form**, **32 Vitest unit tests**, **GitHub Actions CI**, **Docker** multi-stage packaging, loading skeletons, error boundaries, and dynamic SEO routes.
+**Social Hub** comes ready to run with everything needed for a modern full-stack visual social app: serverless PostgreSQL on **Neon** via **Prisma 7** (plus an optional offline Docker Postgres profile), **Auth.js v5** authentication with Next.js 16 `proxy.ts` protection, direct signed **Cloudinary** photo/video uploads with orphan cleanup, **Time-Capsule Posts** (server-redacted until unlock), live **Following feed refresh**, **Followers/Following modals**, **double-tap to like**, **copy link**, **edit caption**, **live in-app notification badge**, a public **`/api/health`** check, shared **Zod** validation with **React Hook Form**, **46 Vitest unit tests**, **GitHub Actions CI**, **Docker** multi-stage packaging, loading skeletons, error boundaries, and dynamic SEO routes.
 
 ## Table of Contents
 
@@ -176,7 +176,7 @@ All relations use `onDelete: Cascade` so removing a user or post cleans up depen
 | --- | --- | --- |
 | `User` | `username @unique`, `email @unique`, `passwordHash?`, `image?`, `imagePublicId?`, `bio` (`VarChar(150)`) | `username` matches `^[a-z0-9_]{3,24}$` (stored lowercase) |
 | `Account` / `Session` / `VerificationToken` | Standard Auth.js Prisma Adapter tables | Ready for optional Google/GitHub OAuth |
-| `Post` | `mediaUrl`, `mediaPublicId`, `mediaType` (`IMAGE \| VIDEO`), `caption?` (`VarChar(2200)`) | **Media required**; URL must match cloud name + media type |
+| `Post` | `mediaUrl`, `mediaPublicId`, `mediaType` (`IMAGE \| VIDEO`), `caption?` (`VarChar(2200)`), `unlockAt?` | **Media required**; URL must match cloud name + media type; locked Time Capsules redact `mediaUrl`/`caption` on the server for non-owners |
 | `Like` | Composite PK `(userId, postId)` | One like per user per post |
 | `Bookmark` | Composite PK `(userId, postId)`, indexed `(userId, createdAt DESC)` | Strictly **private** to the owner |
 | `Comment` | `content` (`VarChar(500)`), indexed `(postId, createdAt ASC)` | Trimmed 1–500 chars; author-only delete |
@@ -249,14 +249,14 @@ social-app/
 │   │   ├── sitemap.ts         # Dynamic sitemap for public auth pages
 │   │   ├── (auth)/            # Public /login & /register (logo, tagline, star animation, footer)
 │   │   ├── (app)/             # Protected shell (/, /explore, /search, /notifications, /create, /p/[id], /u/[username], /settings/profile)
-│   │   └── api/               # Auth.js, /api/health, /api/notifications*, /api/uploads/*, /api/users/search, /api/posts*
+│   │   └── api/               # Auth.js, /api/health, /api/notifications*, /api/uploads/*, /api/users/*, /api/posts*
 │   ├── components/
 │   │   ├── auth/              # LoginForm, RegisterForm, OAuthButtons, ShootingStars, starfield-login.module.css
 │   │   ├── comments/          # CommentForm, CommentList, DeleteCommentButton
-│   │   ├── layout/            # AppSidebar, MobileHeader, MobileBottomNav, SuggestedRail, ThemeToggle
+│   │   ├── layout/            # AppSidebar, MobileHeader, MobileBottomNav, SuggestedRail, ThemeToggle, UnreadNotificationsProvider
 │   │   ├── notifications/     # NotificationsClient (activity feed, mark read, Load more)
-│   │   ├── posts/             # PostCard, PostGrid, PostComposer, PostDetailClient, FeedList, LikeButton, BookmarkButton, DeletePostButton
-│   │   ├── profile/           # ProfileHeader, ProfileGridTabs, EditProfileForm, FollowButton, SearchUsersClient
+│   │   ├── posts/             # PostCard, PostGrid, PostComposer, PostDetailClient, FeedList, LikeButton, usePostLike, DoubleTapHeartFrame, CopyLinkButton, EditCaptionButton, TimeCapsuleCard, TimeCapsuleCountdown, BookmarkButton, DeletePostButton
+│   │   ├── profile/           # ProfileHeader, ProfileGridTabs, ConnectionsDialog, EditProfileForm, FollowButton, SearchUsersClient
 │   │   ├── shared/            # BrandLogo, MediaUploader, UserAvatar, EmptyState, ErrorState
 │   │   └── ui/                # 14 shadcn/ui primitives (Tailwind v4 + Base UI)
 │   ├── lib/
@@ -271,11 +271,12 @@ social-app/
 │   │   ├── format-time.ts     # Compact Instagram-style timestamps
 │   │   ├── notifications.ts   # Best-effort createNotification / removeNotification helpers
 │   │   ├── prisma.ts          # Singleton Prisma 7 client (@prisma/adapter-pg)
+│   │   ├── time-capsule.ts    # Lock status & countdown formatting helpers
 │   │   └── username.ts        # Username regex & collision-safe slug builder
 │   ├── types/next-auth.d.ts   # Session & JWT module augmentation (id, username)
 │   └── proxy.ts               # Next.js 16 route protection proxy
 │
-└── tests/                     # 7 Vitest suites (32 passing tests)
+└── tests/                     # 9 Vitest suites (46 passing tests)
 ```
 
 ---
@@ -380,13 +381,13 @@ docker run -d --name socialhub-app --env-file .env -p 3000:3000 socialhub-app
 | --- | --- | --- |
 | `/login` | Public | Email/password login + optional OAuth, shooting-stars & button-shine animations, honors safe `?callbackUrl=` |
 | `/register` | Public | Sign up with Zod validation, auto sign-in (`force-dynamic` for runtime OAuth env vars) |
-| `/` | Protected | Home **Following** feed (`10`/page) + **Suggested for you** rail |
+| `/` | Protected | Home **Following** feed (`10`/page), **Refresh** button, `"New posts available"` pill & **Suggested for you** rail |
 | `/explore` | Protected | 3-column square discovery grid (`18`/page) with video badges & hover counts |
 | `/search` | Protected | Debounced user search with inline optimistic Follow/Following buttons |
 | `/notifications` | Protected | Activity feed for likes, comments, and new followers with mark-read & Load more |
-| `/create` | Protected | Media-first post composer (required photo/video + optional caption) |
-| `/p/[id]` | Protected | Split-view post detail page with scrollable comments, Like/Bookmark & author delete |
-| `/u/[username]` | Protected | Profile header + **Posts** grid (all users) & private **Saved** grid (owner only) |
+| `/create` | Protected | Media-first post composer (required photo/video, optional caption & **Time Capsule** unlock date) |
+| `/p/[id]` | Protected | Split-view post detail page with scrollable comments, Like/Bookmark, Copy link, Edit caption & author delete |
+| `/u/[username]` | Protected | Profile header (clickable **Followers/Following** modals) + **Posts** & owner-only **Saved** grids |
 | `/settings/profile` | Protected | Edit display name, `@username`, bio, upload/replace/remove avatar |
 | `/robots.txt` & `/sitemap.xml` | Public | Dynamic SEO metadata routes |
 
@@ -401,6 +402,7 @@ docker run -d --name socialhub-app --env-file .env -p 3000:3000 socialhub-app
 | `/api/uploads/sign` | `POST` | Issues short-lived Cloudinary upload signature (blocks video avatars) |
 | `/api/uploads/discard` | `POST` | Deletes unreferenced temp Cloudinary uploads inside `socialhub/*` |
 | `/api/users/search` | `GET` | Live case-insensitive user search (`?q=...`, max 20) |
+| `/api/users/[id]/connections` | `GET` | Cursor-paginated `followers` / `following` lists (`limit=20`, max 30) |
 | `/api/posts` | `GET` | Cursor-paginated reads (`scope=following\|explore\|user\|saved`) |
 | `/api/posts/[id]/comments` | `GET` | Ascending cursor-paginated comments (`limit=20`) |
 
@@ -418,13 +420,17 @@ docker run -d --name socialhub-app --env-file .env -p 3000:3000 socialhub-app
 ### Visual Media & Feeds
 - Media-required posts (`IMAGE` up to `5 MB`, `MP4/WebM` up to `25 MB`; avatars image-only up to `3 MB`)
 - Direct signed Cloudinary uploads with automatic discard cleanup on replace/remove
-- Home Following feed, 3-column `/explore` grid, 3-column profile grids, keyset cursor pagination
+- **Time-Capsule Posts:** optionally lock a photo or video until a future date (`1 min`–`1 year`); server redacts `mediaUrl` and `caption` for non-owners until `unlockAt` passes, showing a live countdown teaser that refreshes automatically on unlock
+- Home Following feed with manual **Refresh** button, 30s/focus polling, sticky **"New posts available"** pill, and duplicate-safe cursor pagination
+- 3-column `/explore` grid, 3-column profile grids, and `key`-based state resets on soft navigation/refresh
 
 ### Engagement & Privacy
-- Optimistic **Like**, **Bookmark/Save**, and **Follow** toggles with rollback & `sonner` error toasts
+- Optimistic **Like**, **Double-tap photo to like** (heart burst animation; like-only), **Copy link**, **Bookmark/Save**, and **Follow** toggles with rollback & `sonner` error toasts
+- **Edit caption** modal for post owners (server-side ownership check, live `2,200`-char counter, blank clears to `null`)
+- **Followers / Following modal** on `/u/[username]` with lazy cursor pagination and inline Follow buttons
 - Race-safe `P2002` / `P2025` handling on rapid double-clicks
 - Split desktop `/p/[id]` post view with paginated **Comments CRUD**
-- **In-app Notifications:** Bell icon with unread count badge (`9+` cap) in sidebar & mobile header for likes, comments, and follows (skips self-actions, deduplicates toggles, cleans up on unlike/unfollow)
+- **Live in-app Notifications:** shared `UnreadNotificationsProvider` polls `/api/notifications/unread-count` every 30s (visible tab only) and on window focus so sidebar & mobile Bell badges (`9+` cap) stay current without refreshing
 - Private **Saved** tab visible and queried strictly for the profile owner
 
 ### UI/UX & Resilience
@@ -461,7 +467,7 @@ npm run start        # Start production build locally
 npm run lint         # Run ESLint
 npx next typegen     # Generate Next.js 16 route types
 npx tsc --noEmit     # TypeScript strict type check
-npx vitest run       # Run all 32 unit tests
+npx vitest run       # Run all 46 unit tests
 npm run db:seed      # Re-run idempotent Prisma seed
 ```
 
@@ -470,10 +476,12 @@ npm run db:seed      # Re-run idempotent Prisma seed
 - `validations.test.ts` — auth normalization, media-required posts, Cloudinary URL & media-type match, comment caps, avatar rules (13 tests)
 - `username.test.ts` — slug sanitization, length padding & suffix truncation (3 tests)
 - `follow-guard.test.ts` — self-follow block, missing user check, duplicate username `P2002` mapping (3 tests)
-- `post-ownership.test.ts` — caption-only rejection, non-owner delete block, owned video cleanup (3 tests)
+- `post-ownership.test.ts` — caption-only rejection, non-owner delete/edit blocks, owned video cleanup, trimmed caption update & blank-to-`null` clear (6 tests)
 - `saved-privacy.test.ts` — prevents querying another user's private bookmarks (2 tests)
 - `upload-discard.test.ts` — rejects non-`socialhub/*` paths and assets still referenced in Neon (3 tests)
 - `notifications.test.ts` — skips self-notifications, deduplicates `LIKE`/`FOLLOW`, enforces recipient-only mark read & scoped mark-all-read (5 tests)
+- `connections.test.ts` — enforces field privacy, maps `isFollowing`/`isSelf`, and paginates followers/following via composite cursor (3 tests)
+- `time-capsule.test.ts` — lock/countdown helpers, `unlockAt` range validation, server-side media/caption redaction, owner preview, unlock reveal, and locked like/comment guards (8 tests)
 
 ### GitHub Actions CI
 
