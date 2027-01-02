@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Globe, Loader2, Lock, Star } from "lucide-react";
+import { Globe, Loader2, Lock, Sparkles, Star, X } from "lucide-react";
 import { toast } from "sonner";
 import { CarouselUploader } from "@/components/shared/CarouselUploader";
 import type { UploadedMedia } from "@/components/shared/MediaUploader";
@@ -12,9 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createPost } from "@/lib/actions/posts";
+import { getGridImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
+import type { InspirationSummary } from "@/lib/queries/posts";
 
 interface PostComposerProps {
   username: string;
+  initialInspiration?: InspirationSummary | null;
 }
 
 /** Formats a Date for an HTML `<input type="datetime-local">` value in local time. */
@@ -32,10 +35,15 @@ function toDatetimeLocalValue(date: Date): string {
  * 3. Optional Time-Capsule unlock date (locks media & caption until then)
  * 4. Publishes via `createPost` Server Action and redirects to the Home feed
  */
-export function PostComposer({ username }: PostComposerProps) {
+export function PostComposer({
+  username,
+  initialInspiration = null,
+}: PostComposerProps) {
   const router = useRouter();
   const [mediaItems, setMediaItems] = React.useState<UploadedMedia[]>([]);
   const [caption, setCaption] = React.useState("");
+  const [inspiration, setInspiration] =
+    React.useState<InspirationSummary | null>(initialInspiration);
   const [audience, setAudience] = React.useState<"PUBLIC" | "CLOSE_FRIENDS">(
     "PUBLIC"
   );
@@ -82,6 +90,7 @@ export function PostComposer({ username }: PostComposerProps) {
         mediaItems,
         audience,
         unlockAt: unlockAtIso,
+        inspiredById: inspiration?.id,
       });
 
       if (!result.ok) {
@@ -109,6 +118,42 @@ export function PostComposer({ username }: PostComposerProps) {
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+          {inspiration ? (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/35 p-3">
+              <div className="flex min-w-0 items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={
+                    inspiration.mediaType === "VIDEO"
+                      ? (getVideoPosterUrl(inspiration.mediaUrl, "grid") ??
+                        inspiration.mediaUrl)
+                      : getGridImageUrl(inspiration.mediaUrl)
+                  }
+                  alt={`Post by @${inspiration.authorUsername}`}
+                  className="size-11 shrink-0 rounded-md object-cover"
+                />
+                <div className="min-w-0 text-xs">
+                  <p className="inline-flex items-center gap-1 font-medium text-foreground">
+                    <Sparkles className="size-3.5 text-amber-500" />
+                    Inspired by @{inspiration.authorUsername}
+                  </p>
+                  <p className="text-muted-foreground">
+                    This post will link back to the original.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Remove inspiration link"
+                onClick={() => setInspiration(null)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          ) : null}
+
           <div className="space-y-2">
             <Label>Photos or videos (up to 10)</Label>
             <CarouselUploader

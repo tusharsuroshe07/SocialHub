@@ -98,6 +98,12 @@ export function createPostSchema(cloudName: string) {
         .optional(),
       audience: z.enum(["PUBLIC", "CLOSE_FRIENDS"]).optional(),
       unlockAt: optionalUnlockAtSchema,
+      inspiredById: z
+        .string()
+        .trim()
+        .nullable()
+        .optional()
+        .transform((val) => (val && val.length > 0 ? val : undefined)),
     })
     .superRefine((data, ctx) => {
       if (data.mediaItems && data.mediaItems.length > 0) return;
@@ -134,6 +140,7 @@ export function createPostSchema(cloudName: string) {
         caption: data.caption,
         audience: data.audience ?? "PUBLIC",
         unlockAt: data.unlockAt,
+        inspiredById: data.inspiredById,
         mediaUrl: cover.mediaUrl,
         mediaPublicId: cover.mediaPublicId,
         mediaType: cover.mediaType,

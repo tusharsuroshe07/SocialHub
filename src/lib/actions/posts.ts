@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { destroyCloudinaryAsset, getCloudinaryCloudName } from "@/lib/cloudinary";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { syncPostMentionsAndHashtags } from "@/lib/post-metadata";
+import { canViewPost } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { isPostLocked } from "@/lib/time-capsule";
 import { createPostSchema, updatePostCaptionSchema } from "@/lib/validations/post";
@@ -26,6 +27,28 @@ export async function createPost(
     );
   }
 
+  let validInspiredById: string | null = null;
+  if (parsed.data.inspiredById) {
+    const parent = await prisma.post.findUnique({
+      where: { id: parsed.data.inspiredById },
+      select: { id: true, authorId: true, audience: true, unlockAt: true },
+    });
+    if (!parent) {
+      return fail("The post you selected as inspiration was not found.");
+    }
+    if (parent.authorId !== user.id && isPostLocked(parent.unlockAt)) {
+      return fail("You cannot use a locked Time Capsule as inspiration.");
+    }
+    const canSeeParent = await canViewPost(
+      { authorId: parent.authorId, audience: parent.audience },
+      user.id
+    );
+    if (!canSeeParent) {
+      return fail("You do not have access to that inspiration post.");
+    }
+    validInspiredById = parent.id;
+  }
+
   try {
     const post = await prisma.post.create({
       data: {
@@ -36,6 +59,7 @@ export async function createPost(
         mediaType: parsed.data.mediaType,
         audience: parsed.data.audience,
         unlockAt: parsed.data.unlockAt ?? null,
+        inspiredById: validInspiredById,
         mediaItems: {
           create: parsed.data.mediaItems.map((item, position) => ({
             url: item.mediaUrl,

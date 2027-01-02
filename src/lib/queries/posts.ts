@@ -23,6 +23,13 @@ export interface PostMediaItem {
   mediaType: "IMAGE" | "VIDEO";
 }
 
+export interface InspirationSummary {
+  id: string;
+  authorUsername: string;
+  mediaUrl: string;
+  mediaType: "IMAGE" | "VIDEO";
+}
+
 export interface PostFeedItem {
   id: string;
   caption: string | null;
@@ -32,6 +39,7 @@ export interface PostFeedItem {
   audience: "PUBLIC" | "CLOSE_FRIENDS";
   unlockAt: string | null;
   isLocked: boolean;
+  inspiredBy?: InspirationSummary | null;
   createdAt: string;
   author: PostAuthorDTO;
   likeCount: number;
@@ -179,6 +187,19 @@ export async function getFollowingFeed(params: {
         select: {
           url: true,
           mediaType: true,
+        },
+      },
+      inspiredBy: {
+        select: {
+          id: true,
+          authorId: true,
+          audience: true,
+          mediaUrl: true,
+          mediaType: true,
+          unlockAt: true,
+          author: {
+            select: { username: true },
+          },
         },
       },
       _count: {
@@ -514,6 +535,19 @@ export async function getPostById(
           mediaType: true,
         },
       },
+      inspiredBy: {
+        select: {
+          id: true,
+          authorId: true,
+          audience: true,
+          mediaUrl: true,
+          mediaType: true,
+          unlockAt: true,
+          author: {
+            select: { username: true },
+          },
+        },
+      },
       _count: {
         select: {
           likes: true,
@@ -545,6 +579,28 @@ export async function getPostById(
       return null;
     }
   }
+
+  let inspiredBy: InspirationSummary | null = null;
+  if (row.inspiredBy) {
+    const parent = row.inspiredBy;
+    const parentIsOwner = parent.authorId === viewerId;
+    const parentUnlocked = parentIsOwner || !isPostLocked(parent.unlockAt);
+    if (parentUnlocked) {
+      const canSeeParent = await canViewPost(
+        { authorId: parent.authorId, audience: parent.audience },
+        viewerId
+      );
+      if (canSeeParent) {
+        inspiredBy = {
+          id: parent.id,
+          authorUsername: parent.author.username,
+          mediaUrl: parent.mediaUrl,
+          mediaType: parent.mediaType,
+        };
+      }
+    }
+  }
+
   const capsule = redactCapsuleContent({
     mediaUrl: row.mediaUrl,
     mediaType: row.mediaType,
@@ -559,6 +615,7 @@ export async function getPostById(
     ...capsule,
     mediaType: row.mediaType,
     audience: row.audience,
+    inspiredBy,
     createdAt: row.createdAt.toISOString(),
     author: row.author,
     likeCount: row._count.likes,
@@ -567,6 +624,88 @@ export async function getPostById(
     bookmarkedByMe: row.bookmarks.length > 0,
     isOwner,
   };
+}
+
+/**
+ * Loads a safe preview of an inspiration source post for `/create?inspiredBy=...`.
+ * Returns `null` if missing, locked by another user, or inaccessible to the viewer.
+ */
+export async function getInspirationSource(
+  postId: string,
+  viewerId: string
+): Promise<InspirationSummary | null> {
+  if (!postId) return null;
+
+  const row = await prisma.post.findUnique({
+    where: { id: postId },
+    select: {
+      id: true,
+      authorId: true,
+      audience: true,
+      mediaUrl: true,
+      mediaType: true,
+      unlockAt: true,
+      author: { select: { username: true } },
+    },
+  });
+  if (!row) return null;
+  if (row.authorId !== viewerId && isPostLocked(row.unlockAt)) return null;
+
+  const allowed = await canViewPost(
+    { authorId: row.authorId, audience: row.audience },
+    viewerId
+  );
+  if (!allowed) return null;
+
+  return {
+    id: row.id,
+    authorUsername: row.author.username,
+    mediaUrl: row.mediaUrl,
+    mediaType: row.mediaType,
+  };
+}
+
+/**
+ * Loads visible posts inspired by `postId` for the remix strip on `/p/[id]`.
+ * Respects private accounts, Close Friends audiences, and locked Time Capsules.
+ */
+export async function getInspiredByPost(
+  postId: string,
+  viewerId: string,
+  limit = 12
+): Promise<InspirationSummary[]> {
+  const now = new Date();
+  const rows = await prisma.post.findMany({
+    where: {
+      AND: [
+        { inspiredById: postId },
+        { author: visibleAuthorWhere(viewerId) },
+        visiblePostAudienceWhere(viewerId),
+        {
+          OR: [
+            { unlockAt: null },
+            { unlockAt: { lte: now } },
+            { authorId: viewerId },
+          ],
+        },
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }],
+    take: Math.min(Math.max(Math.floor(limit), 1), 24),
+    select: {
+      id: true,
+      mediaUrl: true,
+      mediaType: true,
+      author: { select: { username: true } },
+    },
+  });
+
+  return rows.map((row) => ({
+    id: row.id,
+    authorUsername: row.author.username,
+    mediaUrl: row.mediaUrl,
+    mediaType: row.mediaType,
+  }));
 }
 
 /**

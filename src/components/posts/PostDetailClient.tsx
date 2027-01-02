@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle, Star } from "lucide-react";
+import { MessageCircle, Sparkles, Star } from "lucide-react";
 import { CommentForm } from "@/components/comments/CommentForm";
 import { CommentList } from "@/components/comments/CommentList";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
@@ -19,13 +19,20 @@ import {
 import { usePostLike } from "@/components/posts/usePostLike";
 import { RichText } from "@/components/shared/RichText";
 import { UserAvatar } from "@/components/shared/UserAvatar";
+import { buttonVariants } from "@/components/ui/button";
+import { getGridImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { CommentDTO } from "@/lib/queries/comments";
-import type { PaginatedResult, PostFeedItem } from "@/lib/queries/posts";
+import type {
+  InspirationSummary,
+  PaginatedResult,
+  PostFeedItem,
+} from "@/lib/queries/posts";
 
 interface PostDetailClientProps {
   post: PostFeedItem;
   initialComments: PaginatedResult<CommentDTO>;
+  inspiredPosts?: InspirationSummary[];
 }
 
 /**
@@ -37,6 +44,7 @@ interface PostDetailClientProps {
 export function PostDetailClient({
   post,
   initialComments,
+  inspiredPosts = [],
 }: PostDetailClientProps) {
   const router = useRouter();
   const [caption, setCaption] = React.useState(post.caption);
@@ -55,7 +63,8 @@ export function PostDetailClient({
   }
 
   return (
-    <article className="mx-auto grid max-w-5xl overflow-hidden rounded-xl border border-border bg-card md:min-h-[540px] md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)]">
+    <div className="mx-auto max-w-5xl space-y-6">
+    <article className="grid overflow-hidden rounded-xl border border-border bg-card md:min-h-[540px] md:grid-cols-[minmax(0,1.35fr)_minmax(340px,1fr)]">
       <div className="relative flex items-center justify-center bg-black">
         {post.isLocked && post.unlockAt && !post.isOwner ? (
           <TimeCapsuleCard
@@ -128,6 +137,16 @@ export function PostDetailClient({
         </header>
 
         <div className="max-h-[420px] flex-1 space-y-4 overflow-y-auto px-4 py-4 md:max-h-[52vh]">
+          {post.inspiredBy && !lockedForViewer ? (
+            <Link
+              href={`/p/${post.inspiredBy.id}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <Sparkles className="size-3 text-amber-500" />
+              Inspired by @{post.inspiredBy.authorUsername}
+            </Link>
+          ) : null}
+
           {lockedForViewer ? (
             <p className="rounded-lg bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
               This Time Capsule is still sealed. Its photo, caption, likes, and
@@ -184,6 +203,21 @@ export function PostDetailClient({
               />
               <MessageCircle className="size-6 text-foreground" />
               <CopyLinkButton postId={post.id} />
+              {!lockedForViewer ? (
+                <Link
+                  href={`/create?inspiredBy=${encodeURIComponent(post.id)}`}
+                  title="Use as inspiration"
+                  aria-label="Use as inspiration"
+                  className={buttonVariants({
+                    variant: "ghost",
+                    size: "sm",
+                    className: "h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground",
+                  })}
+                >
+                  <Sparkles className="size-3.5 text-amber-500" />
+                  <span className="hidden sm:inline">Inspire</span>
+                </Link>
+              ) : null}
             </div>
             <BookmarkButton
               postId={post.id}
@@ -210,5 +244,39 @@ export function PostDetailClient({
         )}
       </div>
     </article>
+
+    {inspiredPosts.length > 0 ? (
+      <section className="space-y-3">
+        <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold">
+          <Sparkles className="size-4 text-amber-500" />
+          Inspired by this post
+        </h2>
+        <div className="flex gap-3 overflow-x-auto pb-1">
+          {inspiredPosts.map((item) => (
+            <Link
+              key={item.id}
+              href={`/p/${item.id}`}
+              className="group relative size-28 shrink-0 overflow-hidden rounded-lg border border-border bg-black"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={
+                  item.mediaType === "VIDEO"
+                    ? (getVideoPosterUrl(item.mediaUrl, "grid") ?? item.mediaUrl)
+                    : getGridImageUrl(item.mediaUrl)
+                }
+                alt={`Inspired post by @${item.authorUsername}`}
+                className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                loading="lazy"
+              />
+              <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                @{item.authorUsername}
+              </span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    ) : null}
+    </div>
   );
 }
