@@ -49,9 +49,11 @@ export async function GET(request: NextRequest) {
 
   if (scope === "saved") {
     // Always scope saved posts to the signed-in user regardless of query params.
+    const collectionId = searchParams.get("collectionId");
     const page = await getSavedGridPosts({
       profileUserId: session.user.id,
       viewerId: session.user.id,
+      collectionId,
       cursor,
       limit,
     });

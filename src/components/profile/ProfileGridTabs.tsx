@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { Bookmark, Camera, Grid3X3 } from "lucide-react";
 import { PostGrid } from "@/components/posts/PostGrid";
+import { SavedBoards } from "@/components/profile/SavedBoards";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { CollectionSummary } from "@/lib/queries/collections";
 import type { PaginatedResult, PostGridTile } from "@/lib/queries/posts";
 
 interface ProfileGridTabsProps {
@@ -14,6 +16,7 @@ interface ProfileGridTabsProps {
   isOwner: boolean;
   postsPage: PaginatedResult<PostGridTile>;
   savedPage?: PaginatedResult<PostGridTile> | null;
+  collections?: CollectionSummary[];
 }
 
 /** Builds a React key that resets PostGrid when switching profiles, tabs, or fresh server data. */
@@ -38,6 +41,7 @@ export function ProfileGridTabs({
   isOwner,
   postsPage,
   savedPage,
+  collections = [],
 }: ProfileGridTabsProps) {
   return (
     <Tabs defaultValue="posts" className="w-full">
@@ -90,20 +94,11 @@ export function ProfileGridTabs({
 
       {isOwner ? (
         <TabsContent value="saved">
-          {!savedPage || savedPage.items.length === 0 ? (
-            <EmptyState
-              icon={Bookmark}
-              title="No saved posts yet"
-              description="Only you can see what you save. Tap the bookmark icon on any post to keep it here."
-            />
-          ) : (
-            <PostGrid
-              key={buildGridKey(`${profileId}:saved`, savedPage)}
-              initialItems={savedPage.items}
-              initialNextCursor={savedPage.nextCursor}
-              fetchUrlBase="/api/posts?scope=saved"
-            />
-          )}
+          <SavedBoards
+            profileId={profileId}
+            initialSavedPage={savedPage ?? { items: [], nextCursor: null }}
+            initialCollections={collections}
+          />
         </TabsContent>
       ) : null}
     </Tabs>

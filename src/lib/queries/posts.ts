@@ -359,6 +359,7 @@ export async function getUserGridPosts(params: {
 export async function getSavedGridPosts(params: {
   profileUserId: string;
   viewerId: string;
+  collectionId?: string | null;
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostGridTile>> {
@@ -368,10 +369,15 @@ export async function getSavedGridPosts(params: {
 
   const limit = Math.min(Math.max(Math.floor(params.limit ?? 18), 1), 36);
   const decoded = decodeCursor(params.cursor);
+  const collectionFilter =
+    params.collectionId && params.collectionId !== "all"
+      ? { collectionId: params.collectionId }
+      : {};
 
   const rows = await prisma.bookmark.findMany({
     where: {
       userId: params.viewerId,
+      ...collectionFilter,
       ...(decoded
         ? {
             OR: [

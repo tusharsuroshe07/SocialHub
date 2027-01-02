@@ -3,6 +3,7 @@ import { ProfileGridTabs } from "@/components/profile/ProfileGridTabs";
 import { ProfileHeader } from "@/components/profile/ProfileHeader";
 import { Separator } from "@/components/ui/separator";
 import { requireUser } from "@/lib/auth";
+import { getUserCollections } from "@/lib/queries/collections";
 import { getSavedGridPosts, getUserGridPosts } from "@/lib/queries/posts";
 import { getProfileByUsername } from "@/lib/queries/users";
 
@@ -19,8 +20,8 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
     notFound();
   }
 
-  // Only query private Saved bookmarks when the signed-in user owns this profile.
-  const [postsPage, savedPage] = await Promise.all([
+  // Only query private Saved bookmarks & collections when the signed-in user owns this profile.
+  const [postsPage, savedPage, collections] = await Promise.all([
     getUserGridPosts({
       profileUserId: profile.id,
       viewerId: viewer.id,
@@ -33,6 +34,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
           limit: 18,
         })
       : Promise.resolve(null),
+    profile.isOwner ? getUserCollections(viewer.id) : Promise.resolve([]),
   ]);
 
   return (
@@ -46,6 +48,7 @@ export default async function ProfilePage({ params }: ProfilePageProps) {
         isOwner={profile.isOwner}
         postsPage={postsPage}
         savedPage={savedPage}
+        collections={collections}
       />
     </div>
   );
