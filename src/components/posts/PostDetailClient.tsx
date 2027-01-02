@@ -17,6 +17,7 @@ import {
   TimeCapsuleOwnerBadge,
 } from "@/components/posts/TimeCapsuleCard";
 import { usePostLike } from "@/components/posts/usePostLike";
+import { RichText } from "@/components/shared/RichText";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { getFeedImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import { formatRelativeTime } from "@/lib/format-time";
@@ -149,7 +150,7 @@ export function PostDetailClient({
                   >
                     {post.author.username}
                   </Link>
-                  <span>{caption}</span>
+                  <RichText text={caption} />
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {formatRelativeTime(post.createdAt)}

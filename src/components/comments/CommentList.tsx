@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { DeleteCommentButton } from "@/components/comments/DeleteCommentButton";
+import { RichText } from "@/components/shared/RichText";
 import { UserAvatar } from "@/components/shared/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { formatRelativeTime } from "@/lib/format-time";
@@ -76,7 +77,7 @@ export function CommentList({
               >
                 {comment.author.username}
               </Link>
-              <span>{comment.content}</span>
+              <RichText text={comment.content} />
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               {formatRelativeTime(comment.createdAt)}

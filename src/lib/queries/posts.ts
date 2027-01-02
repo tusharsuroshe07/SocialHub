@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { hasHashtag, normalizeTag } from "@/lib/rich-text";
 import { isPostLocked } from "@/lib/time-capsule";
 
 // None of these queries select `passwordHash` or `email` so private account
@@ -459,5 +460,88 @@ export async function getPostById(
     likedByMe: row.likes.length > 0,
     bookmarkedByMe: row.bookmarks.length > 0,
     isOwner,
+  };
+}
+
+/**
+ * Loads posts matching an exact `#hashtag` for the 3-column `/tags/[tag]` grid.
+ * Excludes other users' locked Time-Capsule posts so nobody can probe hidden
+ * capsule captions by searching tags.
+ */
+export async function getTagGridPosts(params: {
+  tag: string;
+  viewerId?: string;
+  cursor?: string | null;
+  limit?: number;
+}): Promise<PaginatedResult<PostGridTile>> {
+  const normalized = normalizeTag(params.tag);
+  if (!normalized) {
+    return { items: [], nextCursor: null };
+  }
+
+  const limit = Math.min(Math.max(Math.floor(params.limit ?? 18), 1), 36);
+  const afterClause = cursorWhere(params.cursor);
+  const now = new Date();
+
+  // Over-fetch slightly so exact boundary filtering (`#cat` vs `#caterpillar`)
+  // still fills full pages without needing a separate Hashtag join table.
+  const rows = await prisma.post.findMany({
+    where: {
+      AND: [
+        { caption: { contains: `#${normalized}`, mode: "insensitive" } },
+        {
+          OR: [
+            { unlockAt: null },
+            { unlockAt: { lte: now } },
+            ...(params.viewerId ? [{ authorId: params.viewerId }] : []),
+          ],
+        },
+        ...(afterClause ? [afterClause] : []),
+      ],
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: (limit + 1) * 2,
+    select: {
+      id: true,
+      authorId: true,
+      mediaUrl: true,
+      mediaType: true,
+      caption: true,
+      unlockAt: true,
+      createdAt: true,
+      _count: {
+        select: {
+          likes: true,
+          comments: true,
+        },
+      },
+    },
+  });
+
+  const exactRows = rows.filter((row) => hasHashtag(row.caption, normalized));
+  const hasMore = exactRows.length > limit;
+  const pageRows = hasMore ? exactRows.slice(0, limit) : exactRows;
+  const lastRow = pageRows[pageRows.length - 1];
+
+  return {
+    items: pageRows.map((row) => {
+      const isOwner = Boolean(params.viewerId && row.authorId === params.viewerId);
+      const capsule = redactCapsuleContent({
+        mediaUrl: row.mediaUrl,
+        caption: row.caption,
+        unlockAt: row.unlockAt,
+        isOwner,
+      });
+      return {
+        id: row.id,
+        ...capsule,
+        mediaType: row.mediaType,
+        isOwner,
+        likeCount: row._count.likes,
+        commentCount: row._count.comments,
+        createdAt: row.createdAt.toISOString(),
+      };
+    }),
+    nextCursor: hasMore && lastRow ? encodeCursor(lastRow.createdAt, lastRow.id) : null,
   };
 }

@@ -4,11 +4,12 @@ import {
   getExploreGrid,
   getFollowingFeed,
   getSavedGridPosts,
+  getTagGridPosts,
   getUserGridPosts,
 } from "@/lib/queries/posts";
 
 /**
- * GET /api/posts?scope=following|explore|user|saved&userId=...&cursor=...&limit=...
+ * GET /api/posts?scope=following|explore|user|saved|tag&userId=...&tag=...&cursor=...&limit=...
  * Protected endpoint powering "Load more" cursor pagination on feeds and grids.
  */
 export async function GET(request: NextRequest) {
@@ -26,6 +27,23 @@ export async function GET(request: NextRequest) {
 
   if (scope === "explore") {
     const page = await getExploreGrid({ viewerId: session.user.id, cursor, limit });
+    return NextResponse.json(page);
+  }
+
+  if (scope === "tag") {
+    const tag = searchParams.get("tag") ?? "";
+    if (!tag.trim()) {
+      return NextResponse.json(
+        { error: "tag is required for scope=tag." },
+        { status: 400 }
+      );
+    }
+    const page = await getTagGridPosts({
+      tag,
+      viewerId: session.user.id,
+      cursor,
+      limit,
+    });
     return NextResponse.json(page);
   }
 
