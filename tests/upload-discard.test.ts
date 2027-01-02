@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockAuth, mockPostFindFirst, mockUserFindFirst, mockDestroy } = vi.hoisted(() => ({
+const {
+  mockAuth,
+  mockPostFindFirst,
+  mockPostMediaFindFirst,
+  mockUserFindFirst,
+  mockDestroy,
+} = vi.hoisted(() => ({
   mockAuth: vi.fn(),
   mockPostFindFirst: vi.fn(),
+  mockPostMediaFindFirst: vi.fn(),
   mockUserFindFirst: vi.fn(),
   mockDestroy: vi.fn(),
 }));
@@ -12,6 +19,7 @@ vi.mock("@/lib/cloudinary", () => ({ destroyCloudinaryAsset: mockDestroy }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     post: { findFirst: mockPostFindFirst },
+    postMedia: { findFirst: mockPostMediaFindFirst },
     user: { findFirst: mockUserFindFirst },
   },
 }));
@@ -29,6 +37,7 @@ function makeRequest(body: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   mockAuth.mockResolvedValue({ user: { id: "user_1" } });
+  mockPostMediaFindFirst.mockResolvedValue(null);
 });
 
 describe("POST /api/uploads/discard safety guards", () => {

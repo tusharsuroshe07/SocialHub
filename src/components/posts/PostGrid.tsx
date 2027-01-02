@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Film, Heart, Loader2, MessageCircle } from "lucide-react";
+import { Film, Heart, Layers, Loader2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import {
   TimeCapsuleCard,
@@ -108,7 +108,14 @@ export function PostGrid({
                   />
                 )}
 
-                {tile.mediaType === "VIDEO" ? (
+                {tile.mediaCount > 1 ? (
+                  <span
+                    aria-label={`Carousel with ${tile.mediaCount} items`}
+                    className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"
+                  >
+                    <Layers className="size-3.5" />
+                  </span>
+                ) : tile.mediaType === "VIDEO" ? (
                   <span
                     aria-label="Video post"
                     className="absolute right-2 top-2 rounded-full bg-black/60 p-1 text-white"

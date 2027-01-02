@@ -41,13 +41,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden asset path." }, { status: 403 });
   }
 
-  // Never delete an asset that is already saved on a published post or profile avatar.
-  const [postRef, userRef] = await Promise.all([
+  // Never delete an asset that is already saved on a post, carousel slide, or profile avatar.
+  const [postRef, mediaRef, userRef] = await Promise.all([
     prisma.post.findFirst({ where: { mediaPublicId: publicId }, select: { id: true } }),
+    prisma.postMedia.findFirst({ where: { publicId }, select: { id: true } }),
     prisma.user.findFirst({ where: { imagePublicId: publicId }, select: { id: true } }),
   ]);
 
-  if (postRef || userRef) {
+  if (postRef || mediaRef || userRef) {
     return NextResponse.json({ error: "Asset is currently in use." }, { status: 409 });
   }
 

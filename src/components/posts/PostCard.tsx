@@ -7,9 +7,9 @@ import { MessageCircle } from "lucide-react";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
 import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
-import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
 import { EditCaptionButton } from "@/components/posts/EditCaptionButton";
 import { LikeButton } from "@/components/posts/LikeButton";
+import { PostCarousel } from "@/components/posts/PostCarousel";
 import {
   TimeCapsuleCard,
   TimeCapsuleOwnerBadge,
@@ -17,7 +17,6 @@ import {
 import { usePostLike } from "@/components/posts/usePostLike";
 import { RichText } from "@/components/shared/RichText";
 import { UserAvatar } from "@/components/shared/UserAvatar";
-import { getFeedImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { PostFeedItem } from "@/lib/queries/posts";
 
@@ -96,30 +95,14 @@ export function PostCard({ post, priority = false, onDeleted }: PostCardProps) {
                 onUnlock={() => router.refresh()}
               />
             ) : null}
-            {post.mediaType === "VIDEO" ? (
-              <video
-                src={post.mediaUrl}
-                poster={getVideoPosterUrl(post.mediaUrl, "feed") ?? undefined}
-                controls
-                playsInline
-                preload="metadata"
-                className="max-h-[580px] w-full bg-black object-contain"
-              />
-            ) : (
-              <DoubleTapHeartFrame
-                onDoubleTap={likeOnly}
-                onSingleTap={() => router.push(`/p/${post.id}`)}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getFeedImageUrl(post.mediaUrl)}
-                  alt={caption ?? `Post by @${post.author.username}`}
-                  className="aspect-square max-h-[580px] w-full object-cover"
-                  loading={priority ? "eager" : "lazy"}
-                  fetchPriority={priority ? "high" : "auto"}
-                />
-              </DoubleTapHeartFrame>
-            )}
+            <PostCarousel
+              items={post.mediaItems}
+              alt={caption ?? `Post by @${post.author.username}`}
+              variant="feed"
+              priority={priority}
+              onDoubleTap={likeOnly}
+              onSingleTap={() => router.push(`/p/${post.id}`)}
+            />
           </>
         )}
       </div>

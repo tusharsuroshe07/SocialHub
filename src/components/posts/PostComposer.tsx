@@ -4,10 +4,8 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Lock } from "lucide-react";
 import { toast } from "sonner";
-import {
-  MediaUploader,
-  type UploadedMedia,
-} from "@/components/shared/MediaUploader";
+import { CarouselUploader } from "@/components/shared/CarouselUploader";
+import type { UploadedMedia } from "@/components/shared/MediaUploader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -36,7 +34,7 @@ function toDatetimeLocalValue(date: Date): string {
  */
 export function PostComposer({ username }: PostComposerProps) {
   const router = useRouter();
-  const [media, setMedia] = React.useState<UploadedMedia | null>(null);
+  const [mediaItems, setMediaItems] = React.useState<UploadedMedia[]>([]);
   const [caption, setCaption] = React.useState("");
   const [isCapsule, setIsCapsule] = React.useState(false);
   const [unlockLocal, setUnlockLocal] = React.useState("");
@@ -55,8 +53,8 @@ export function PostComposer({ username }: PostComposerProps) {
     event.preventDefault();
     setError(null);
 
-    if (!media) {
-      setError("Please upload a photo or video before sharing.");
+    if (mediaItems.length === 0) {
+      setError("Please upload at least one photo or video before sharing.");
       return;
     }
 
@@ -78,9 +76,7 @@ export function PostComposer({ username }: PostComposerProps) {
     try {
       const result = await createPost({
         caption,
-        mediaUrl: media.mediaUrl,
-        mediaPublicId: media.mediaPublicId,
-        mediaType: media.mediaType,
+        mediaItems,
         unlockAt: unlockAtIso,
       });
 
@@ -110,13 +106,12 @@ export function PostComposer({ username }: PostComposerProps) {
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <div className="space-y-2">
-            <Label>Photo or video</Label>
-            <MediaUploader
-              purpose="post"
-              value={media}
+            <Label>Photos or videos (up to 10)</Label>
+            <CarouselUploader
+              value={mediaItems}
               onChange={(next) => {
-                setMedia(next);
-                if (next) setError(null);
+                setMediaItems(next);
+                if (next.length > 0) setError(null);
               }}
               disabled={submitting}
             />
@@ -238,7 +233,10 @@ export function PostComposer({ username }: PostComposerProps) {
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting || !media}>
+            <Button
+              type="submit"
+              disabled={submitting || mediaItems.length === 0}
+            >
               {submitting ? (
                 <>
                   <Loader2 className="mr-1.5 size-4 animate-spin" />

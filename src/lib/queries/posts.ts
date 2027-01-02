@@ -12,11 +12,17 @@ export interface PostAuthorDTO {
   image: string | null;
 }
 
+export interface PostMediaItem {
+  url: string;
+  mediaType: "IMAGE" | "VIDEO";
+}
+
 export interface PostFeedItem {
   id: string;
   caption: string | null;
   mediaUrl: string;
   mediaType: "IMAGE" | "VIDEO";
+  mediaItems: PostMediaItem[];
   unlockAt: string | null;
   isLocked: boolean;
   createdAt: string;
@@ -32,6 +38,7 @@ export interface PostGridTile {
   id: string;
   mediaUrl: string;
   mediaType: "IMAGE" | "VIDEO";
+  mediaCount: number;
   caption: string | null;
   unlockAt: string | null;
   isLocked: boolean;
@@ -42,20 +49,29 @@ export interface PostGridTile {
 }
 
 /**
- * Redacts media URL and caption on the server for locked time-capsule posts
- * viewed by anyone other than the author so secrets never leak in HTML or JSON.
+ * Redacts media URL, carousel slides, and caption on the server for locked
+ * time-capsule posts viewed by anyone other than the author so secrets never
+ * leak in HTML or JSON.
  */
 function redactCapsuleContent(params: {
   mediaUrl: string;
+  mediaType: "IMAGE" | "VIDEO";
+  mediaItems?: PostMediaItem[];
   caption: string | null;
   unlockAt: Date | null;
   isOwner: boolean;
 }) {
   const isLocked = isPostLocked(params.unlockAt);
   const hideFromViewer = isLocked && !params.isOwner;
+  const resolvedItems: PostMediaItem[] =
+    params.mediaItems && params.mediaItems.length > 0
+      ? params.mediaItems
+      : [{ url: params.mediaUrl, mediaType: params.mediaType }];
+
   return {
     mediaUrl: hideFromViewer ? "" : params.mediaUrl,
     caption: hideFromViewer ? null : params.caption,
+    mediaItems: hideFromViewer ? [] : resolvedItems,
     unlockAt: params.unlockAt ? params.unlockAt.toISOString() : null,
     isLocked,
   };
@@ -148,6 +164,13 @@ export async function getFollowingFeed(params: {
           image: true,
         },
       },
+      mediaItems: {
+        orderBy: { position: "asc" },
+        select: {
+          url: true,
+          mediaType: true,
+        },
+      },
       _count: {
         select: {
           likes: true,
@@ -176,6 +199,8 @@ export async function getFollowingFeed(params: {
       const isOwner = row.authorId === params.viewerId;
       const capsule = redactCapsuleContent({
         mediaUrl: row.mediaUrl,
+        mediaType: row.mediaType,
+        mediaItems: row.mediaItems,
         caption: row.caption,
         unlockAt: row.unlockAt,
         isOwner,
@@ -222,6 +247,7 @@ export async function getExploreGrid(params: {
         select: {
           likes: true,
           comments: true,
+          mediaItems: true,
         },
       },
     },
@@ -236,14 +262,19 @@ export async function getExploreGrid(params: {
       const isOwner = Boolean(params.viewerId && row.authorId === params.viewerId);
       const capsule = redactCapsuleContent({
         mediaUrl: row.mediaUrl,
+        mediaType: row.mediaType,
         caption: row.caption,
         unlockAt: row.unlockAt,
         isOwner,
       });
       return {
         id: row.id,
-        ...capsule,
+        mediaUrl: capsule.mediaUrl,
+        caption: capsule.caption,
+        unlockAt: capsule.unlockAt,
+        isLocked: capsule.isLocked,
         mediaType: row.mediaType,
+        mediaCount: Math.max(row._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row._count.likes,
         commentCount: row._count.comments,
@@ -283,6 +314,7 @@ export async function getUserGridPosts(params: {
         select: {
           likes: true,
           comments: true,
+          mediaItems: true,
         },
       },
     },
@@ -297,14 +329,19 @@ export async function getUserGridPosts(params: {
       const isOwner = Boolean(params.viewerId && row.authorId === params.viewerId);
       const capsule = redactCapsuleContent({
         mediaUrl: row.mediaUrl,
+        mediaType: row.mediaType,
         caption: row.caption,
         unlockAt: row.unlockAt,
         isOwner,
       });
       return {
         id: row.id,
-        ...capsule,
+        mediaUrl: capsule.mediaUrl,
+        caption: capsule.caption,
+        unlockAt: capsule.unlockAt,
+        isLocked: capsule.isLocked,
         mediaType: row.mediaType,
+        mediaCount: Math.max(row._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row._count.likes,
         commentCount: row._count.comments,
@@ -362,6 +399,7 @@ export async function getSavedGridPosts(params: {
             select: {
               likes: true,
               comments: true,
+              mediaItems: true,
             },
           },
         },
@@ -378,14 +416,19 @@ export async function getSavedGridPosts(params: {
       const isOwner = row.post.authorId === params.viewerId;
       const capsule = redactCapsuleContent({
         mediaUrl: row.post.mediaUrl,
+        mediaType: row.post.mediaType,
         caption: row.post.caption,
         unlockAt: row.post.unlockAt,
         isOwner,
       });
       return {
         id: row.post.id,
-        ...capsule,
+        mediaUrl: capsule.mediaUrl,
+        caption: capsule.caption,
+        unlockAt: capsule.unlockAt,
+        isLocked: capsule.isLocked,
         mediaType: row.post.mediaType,
+        mediaCount: Math.max(row.post._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row.post._count.likes,
         commentCount: row.post._count.comments,
@@ -420,6 +463,13 @@ export async function getPostById(
           image: true,
         },
       },
+      mediaItems: {
+        orderBy: { position: "asc" },
+        select: {
+          url: true,
+          mediaType: true,
+        },
+      },
       _count: {
         select: {
           likes: true,
@@ -444,6 +494,8 @@ export async function getPostById(
   const isOwner = row.authorId === viewerId;
   const capsule = redactCapsuleContent({
     mediaUrl: row.mediaUrl,
+    mediaType: row.mediaType,
+    mediaItems: row.mediaItems,
     caption: row.caption,
     unlockAt: row.unlockAt,
     isOwner,
@@ -513,6 +565,7 @@ export async function getTagGridPosts(params: {
         select: {
           likes: true,
           comments: true,
+          mediaItems: true,
         },
       },
     },
@@ -528,14 +581,19 @@ export async function getTagGridPosts(params: {
       const isOwner = Boolean(params.viewerId && row.authorId === params.viewerId);
       const capsule = redactCapsuleContent({
         mediaUrl: row.mediaUrl,
+        mediaType: row.mediaType,
         caption: row.caption,
         unlockAt: row.unlockAt,
         isOwner,
       });
       return {
         id: row.id,
-        ...capsule,
+        mediaUrl: capsule.mediaUrl,
+        caption: capsule.caption,
+        unlockAt: capsule.unlockAt,
+        isLocked: capsule.isLocked,
         mediaType: row.mediaType,
+        mediaCount: Math.max(row._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row._count.likes,
         commentCount: row._count.comments,

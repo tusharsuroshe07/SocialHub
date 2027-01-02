@@ -9,9 +9,9 @@ import { CommentList } from "@/components/comments/CommentList";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
 import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
-import { DoubleTapHeartFrame } from "@/components/posts/DoubleTapHeartFrame";
 import { EditCaptionButton } from "@/components/posts/EditCaptionButton";
 import { LikeButton } from "@/components/posts/LikeButton";
+import { PostCarousel } from "@/components/posts/PostCarousel";
 import {
   TimeCapsuleCard,
   TimeCapsuleOwnerBadge,
@@ -19,7 +19,6 @@ import {
 import { usePostLike } from "@/components/posts/usePostLike";
 import { RichText } from "@/components/shared/RichText";
 import { UserAvatar } from "@/components/shared/UserAvatar";
-import { getFeedImageUrl, getVideoPosterUrl } from "@/lib/cloudinary-url";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { CommentDTO } from "@/lib/queries/comments";
 import type { PaginatedResult, PostFeedItem } from "@/lib/queries/posts";
@@ -73,27 +72,13 @@ export function PostDetailClient({
                 onUnlock={() => router.refresh()}
               />
             ) : null}
-            {post.mediaType === "VIDEO" ? (
-              <video
-                src={post.mediaUrl}
-                poster={getVideoPosterUrl(post.mediaUrl, "feed") ?? undefined}
-                controls
-                playsInline
-                className="max-h-[75vh] w-full bg-black object-contain"
-              />
-            ) : (
-              <DoubleTapHeartFrame
-                onDoubleTap={likeOnly}
-                className="flex h-full w-full items-center justify-center"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={getFeedImageUrl(post.mediaUrl)}
-                  alt={caption ?? `Post by @${post.author.username}`}
-                  className="max-h-[75vh] w-full object-contain"
-                />
-              </DoubleTapHeartFrame>
-            )}
+            <PostCarousel
+              items={post.mediaItems}
+              alt={caption ?? `Post by @${post.author.username}`}
+              variant="detail"
+              priority
+              onDoubleTap={likeOnly}
+            />
           </>
         )}
       </div>

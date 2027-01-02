@@ -2,6 +2,8 @@ import { z } from "zod";
 import { TIME_CAPSULE_MAX_MS, TIME_CAPSULE_MIN_MS } from "@/lib/time-capsule";
 import { isAllowedCloudinaryUrl } from "@/lib/validations/cloudinary";
 
+export const MAX_CAROUSEL_ITEMS = 10;
+
 const rawCaptionSchema = z
   .string()
   .trim()
@@ -43,12 +45,9 @@ const optionalUnlockAtSchema = z
   })
   .transform((val) => (val ? new Date(val) : undefined));
 
-export function createPostSchema(cloudName: string) {
+export function createMediaItemSchema(cloudName: string) {
   return z
     .object({
-      caption: rawCaptionSchema
-        .optional()
-        .transform((val) => (val && val.length > 0 ? val : undefined)),
       mediaUrl: z
         .string()
         .trim()
@@ -63,7 +62,6 @@ export function createPostSchema(cloudName: string) {
         .min(1, "Missing uploaded media identifier.")
         .max(255),
       mediaType: z.enum(["IMAGE", "VIDEO"]),
-      unlockAt: optionalUnlockAtSchema,
     })
     .refine(
       (data) =>
@@ -77,6 +75,69 @@ export function createPostSchema(cloudName: string) {
         path: ["mediaUrl"],
       }
     );
+}
+
+export function createPostSchema(cloudName: string) {
+  const mediaItemSchema = createMediaItemSchema(cloudName);
+
+  return z
+    .object({
+      caption: rawCaptionSchema
+        .optional()
+        .transform((val) => (val && val.length > 0 ? val : undefined)),
+      mediaUrl: z.string().trim().optional(),
+      mediaPublicId: z.string().trim().optional(),
+      mediaType: z.enum(["IMAGE", "VIDEO"]).optional(),
+      mediaItems: z
+        .array(mediaItemSchema)
+        .min(1, "Please upload at least one photo or video.")
+        .max(
+          MAX_CAROUSEL_ITEMS,
+          `You can attach up to ${MAX_CAROUSEL_ITEMS} photos or videos per post.`
+        )
+        .optional(),
+      unlockAt: optionalUnlockAtSchema,
+    })
+    .superRefine((data, ctx) => {
+      if (data.mediaItems && data.mediaItems.length > 0) return;
+
+      // Support legacy single-media payloads cleanly.
+      const single = mediaItemSchema.safeParse({
+        mediaUrl: data.mediaUrl ?? "",
+        mediaPublicId: data.mediaPublicId ?? "",
+        mediaType: data.mediaType,
+      });
+      if (!single.success) {
+        for (const issue of single.error.issues) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: issue.message,
+            path: issue.path,
+          });
+        }
+      }
+    })
+    .transform((data) => {
+      const items =
+        data.mediaItems && data.mediaItems.length > 0
+          ? data.mediaItems
+          : [
+              {
+                mediaUrl: data.mediaUrl!,
+                mediaPublicId: data.mediaPublicId!,
+                mediaType: data.mediaType!,
+              },
+            ];
+      const cover = items[0];
+      return {
+        caption: data.caption,
+        unlockAt: data.unlockAt,
+        mediaUrl: cover.mediaUrl,
+        mediaPublicId: cover.mediaPublicId,
+        mediaType: cover.mediaType,
+        mediaItems: items,
+      };
+    });
 }
 
 export const updatePostCaptionSchema = z.object({

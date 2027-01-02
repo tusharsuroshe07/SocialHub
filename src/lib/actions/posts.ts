@@ -33,6 +33,14 @@ export async function createPost(
         mediaPublicId: parsed.data.mediaPublicId,
         mediaType: parsed.data.mediaType,
         unlockAt: parsed.data.unlockAt ?? null,
+        mediaItems: {
+          create: parsed.data.mediaItems.map((item, position) => ({
+            url: item.mediaUrl,
+            publicId: item.mediaPublicId,
+            mediaType: item.mediaType,
+            position,
+          })),
+        },
       },
       select: { id: true },
     });
@@ -67,6 +75,12 @@ export async function deletePost(
       authorId: true,
       mediaPublicId: true,
       mediaType: true,
+      mediaItems: {
+        select: {
+          publicId: true,
+          mediaType: true,
+        },
+      },
     },
   });
 
@@ -86,10 +100,18 @@ export async function deletePost(
     return fail("Could not delete post right now. Please try again.");
   }
 
-  void destroyCloudinaryAsset(
+  // Clean up every carousel slide (deduplicated with the legacy cover column).
+  const assets = new Map<string, "image" | "video">();
+  assets.set(
     post.mediaPublicId,
     post.mediaType === "VIDEO" ? "video" : "image"
   );
+  for (const slide of post.mediaItems ?? []) {
+    assets.set(slide.publicId, slide.mediaType === "VIDEO" ? "video" : "image");
+  }
+  for (const [publicId, resourceType] of assets.entries()) {
+    void destroyCloudinaryAsset(publicId, resourceType);
+  }
 
   revalidatePath("/");
   revalidatePath("/explore");
