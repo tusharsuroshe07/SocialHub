@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Film, Heart, Layers, Loader2, MessageCircle } from "lucide-react";
+import { Film, Heart, Layers, Loader2, MessageCircle, Star } from "lucide-react";
 import { toast } from "sonner";
 import {
   TimeCapsuleCard,
@@ -78,6 +78,13 @@ export function PostGrid({
                     compact
                     onUnlock={() => router.refresh()}
                   />
+                ) : tile.audience === "CLOSE_FRIENDS" ? (
+                  <span
+                    aria-label="Close Friends post"
+                    className="absolute left-2 top-2 z-10 rounded-full bg-emerald-500 p-1 text-white shadow"
+                  >
+                    <Star className="size-3 fill-white" />
+                  </span>
                 ) : null}
 
                 {tile.mediaType === "VIDEO" ? (

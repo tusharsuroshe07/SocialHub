@@ -18,7 +18,9 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireUser: mockRequireUser }));
 vi.mock("@/lib/privacy", () => ({
   canViewUserContent: vi.fn().mockResolvedValue(true),
+  canViewPost: vi.fn().mockResolvedValue(true),
   visibleAuthorWhere: () => ({ OR: [{ isPrivate: false }] }),
+  visiblePostAudienceWhere: () => ({ OR: [{ audience: "PUBLIC" }] }),
 }));
 vi.mock("@/lib/notifications", () => ({
   createNotification: vi.fn(),

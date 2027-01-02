@@ -32,20 +32,18 @@ describe("getFollowingFeed single-query filter", () => {
     expect(mockPostFindMany).toHaveBeenCalledTimes(1);
 
     const callArg = mockPostFindMany.mock.calls[0][0];
-    expect(callArg.where).toEqual({
-      AND: [
-        {
-          OR: [
-            { authorId: "viewer_1" },
-            { author: { followers: { some: { followerId: "viewer_1" } } } },
-          ],
-        },
-        {
-          OR: [
-            { createdAt: { lt: new Date(cursorIso) } },
-            { createdAt: new Date(cursorIso), id: { lt: "post_9" } },
-          ],
-        },
+    expect(callArg.where.AND).toHaveLength(3);
+    expect(callArg.where.AND[0]).toEqual({
+      OR: [
+        { authorId: "viewer_1" },
+        { author: { followers: { some: { followerId: "viewer_1" } } } },
+      ],
+    });
+    expect(callArg.where.AND[1]).toHaveProperty("OR");
+    expect(callArg.where.AND[2]).toEqual({
+      OR: [
+        { createdAt: { lt: new Date(cursorIso) } },
+        { createdAt: new Date(cursorIso), id: { lt: "post_9" } },
       ],
     });
   });

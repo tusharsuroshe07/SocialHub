@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Lock } from "lucide-react";
+import { Globe, Loader2, Lock, Star } from "lucide-react";
 import { toast } from "sonner";
 import { CarouselUploader } from "@/components/shared/CarouselUploader";
 import type { UploadedMedia } from "@/components/shared/MediaUploader";
@@ -36,6 +36,9 @@ export function PostComposer({ username }: PostComposerProps) {
   const router = useRouter();
   const [mediaItems, setMediaItems] = React.useState<UploadedMedia[]>([]);
   const [caption, setCaption] = React.useState("");
+  const [audience, setAudience] = React.useState<"PUBLIC" | "CLOSE_FRIENDS">(
+    "PUBLIC"
+  );
   const [isCapsule, setIsCapsule] = React.useState(false);
   const [unlockLocal, setUnlockLocal] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -77,6 +80,7 @@ export function PostComposer({ username }: PostComposerProps) {
       const result = await createPost({
         caption,
         mediaItems,
+        audience,
         unlockAt: unlockAtIso,
       });
 
@@ -133,6 +137,49 @@ export function PostComposer({ username }: PostComposerProps) {
               placeholder="Write a caption..."
               disabled={submitting}
             />
+          </div>
+
+          <div className="space-y-2 rounded-xl border border-border bg-muted/35 p-4">
+            <p className="text-sm font-medium">Audience</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={audience === "PUBLIC" ? "default" : "outline"}
+                disabled={submitting}
+                onClick={() => setAudience("PUBLIC")}
+                className="justify-center gap-1.5"
+              >
+                <Globe className="size-4" />
+                Everyone
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={audience === "CLOSE_FRIENDS" ? "default" : "outline"}
+                disabled={submitting}
+                onClick={() => setAudience("CLOSE_FRIENDS")}
+                className={
+                  audience === "CLOSE_FRIENDS"
+                    ? "justify-center gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                    : "justify-center gap-1.5"
+                }
+              >
+                <Star
+                  className={
+                    audience === "CLOSE_FRIENDS"
+                      ? "size-4 fill-white"
+                      : "size-4 text-emerald-500"
+                  }
+                />
+                Close Friends
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {audience === "CLOSE_FRIENDS"
+                ? "Only you and people on your Close Friends list can see this post."
+                : "Visible to everyone allowed by your account privacy settings."}
+            </p>
           </div>
 
           <div className="space-y-3 rounded-xl border border-border bg-muted/35 p-4">

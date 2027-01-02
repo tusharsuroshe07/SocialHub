@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Star } from "lucide-react";
 import { CommentForm } from "@/components/comments/CommentForm";
 import { CommentList } from "@/components/comments/CommentList";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
@@ -89,15 +89,31 @@ export function PostDetailClient({
             href={`/u/${post.author.username}`}
             className="flex min-w-0 items-center gap-2.5"
           >
-            <UserAvatar
-              src={post.author.image}
-              name={post.author.name}
-              username={post.author.username}
-              size="sm"
-            />
-            <span className="truncate text-sm font-semibold hover:opacity-80">
-              {post.author.username}
-            </span>
+            <div
+              className={
+                post.audience === "CLOSE_FRIENDS"
+                  ? "rounded-full p-0.5 ring-2 ring-emerald-500"
+                  : undefined
+              }
+            >
+              <UserAvatar
+                src={post.author.image}
+                name={post.author.name}
+                username={post.author.username}
+                size="sm"
+              />
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate text-sm font-semibold hover:opacity-80">
+                {post.author.username}
+              </span>
+              {post.audience === "CLOSE_FRIENDS" ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <Star className="size-2.5 fill-current" />
+                  Close Friends
+                </span>
+              ) : null}
+            </div>
           </Link>
           {post.isOwner ? (
             <div className="flex items-center gap-0.5">

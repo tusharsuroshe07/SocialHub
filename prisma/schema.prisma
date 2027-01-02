@@ -39,6 +39,12 @@ enum FollowRequestStatus {
   DECLINED
 }
 
+/// Controls who can see a post (everyone allowed by profile privacy, or Close Friends only).
+enum PostAudience {
+  PUBLIC
+  CLOSE_FRIENDS
+}
+
 // ---------------------------------------------------------------------------
 // Core Account & Auth Models
 // ---------------------------------------------------------------------------
@@ -69,6 +75,8 @@ model User {
   followers              Follow[]        @relation("UserFollowers")
   followRequestsSent     FollowRequest[] @relation("FollowRequestsSent")
   followRequestsReceived FollowRequest[] @relation("FollowRequestsReceived")
+  closeFriendsOwned      CloseFriend[]   @relation("CloseFriendOwner")
+  closeFriendsOf         CloseFriend[]   @relation("CloseFriendMember")
   notificationsReceived  Notification[]  @relation("NotificationRecipient")
   notificationsSent      Notification[]  @relation("NotificationActor")
   mentionsReceived       Mention[]       @relation("MentionedUser")
@@ -128,6 +136,7 @@ model Post {
   mediaUrl      String    /// Cover media URL (Cloudinary secure_url).
   mediaPublicId String    /// Cover Cloudinary public_id for deletion cleanup.
   mediaType     MediaType
+  audience      PostAudience @default(PUBLIC) /// Restricts visibility to owner + Close Friends when CLOSE_FRIENDS.
   unlockAt      DateTime? /// Optional Time-Capsule unlock date (hidden on server until then).
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -294,6 +303,19 @@ model FollowRequest {
 
   @@unique([fromId, toId])
   @@index([toId, status, createdAt(sort: Desc)])
+}
+
+/// Owner-curated Close Friends list controlling who can view CLOSE_FRIENDS posts.
+model CloseFriend {
+  ownerId   String
+  friendId  String
+  createdAt DateTime @default(now())
+
+  owner  User @relation("CloseFriendOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  friend User @relation("CloseFriendMember", fields: [friendId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, friendId])
+  @@index([friendId])
 }
 
 // ---------------------------------------------------------------------------

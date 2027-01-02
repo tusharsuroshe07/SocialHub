@@ -8,6 +8,8 @@ interface SyncPostMetadataInput {
   caption: string | null;
   /** Skip MENTION notifications for locked Time-Capsule posts so secrets aren't spoiled. */
   isLockedCapsule?: boolean;
+  /** When CLOSE_FRIENDS, only notify mentioned users who are on the author's Close Friends list. */
+  audience?: "PUBLIC" | "CLOSE_FRIENDS";
 }
 
 /**
@@ -90,9 +92,21 @@ export async function syncPostMentionsAndHashtags(
       }
     }
 
-    // Send alerts for newly mentioned users unless this post is a locked capsule.
+    // Send alerts for newly mentioned users unless locked or excluded from Close Friends.
     if (!input.isLockedCapsule) {
-      for (const nextId of nextIds) {
+      let allowedNotifyIds = nextIds;
+      if (input.audience === "CLOSE_FRIENDS" && nextIds.size > 0) {
+        const closeFriends = await prisma.closeFriend.findMany({
+          where: {
+            ownerId: input.authorId,
+            friendId: { in: Array.from(nextIds) },
+          },
+          select: { friendId: true },
+        });
+        allowedNotifyIds = new Set(closeFriends.map((cf) => cf.friendId));
+      }
+
+      for (const nextId of allowedNotifyIds) {
         if (!prevIds.has(nextId)) {
           await createNotification({
             recipientId: nextId,

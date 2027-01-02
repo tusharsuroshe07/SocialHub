@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/prisma";
-import { canViewUserContent, visibleAuthorWhere } from "@/lib/privacy";
+import {
+  canViewPost,
+  canViewUserContent,
+  visibleAuthorWhere,
+  visiblePostAudienceWhere,
+} from "@/lib/privacy";
 import { normalizeTag } from "@/lib/rich-text";
 import { isPostLocked } from "@/lib/time-capsule";
 
@@ -24,6 +29,7 @@ export interface PostFeedItem {
   mediaUrl: string;
   mediaType: "IMAGE" | "VIDEO";
   mediaItems: PostMediaItem[];
+  audience: "PUBLIC" | "CLOSE_FRIENDS";
   unlockAt: string | null;
   isLocked: boolean;
   createdAt: string;
@@ -40,6 +46,7 @@ export interface PostGridTile {
   mediaUrl: string;
   mediaType: "IMAGE" | "VIDEO";
   mediaCount: number;
+  audience: "PUBLIC" | "CLOSE_FRIENDS";
   caption: string | null;
   unlockAt: string | null;
   isLocked: boolean;
@@ -144,6 +151,7 @@ export async function getFollowingFeed(params: {
             { author: { followers: { some: { followerId: params.viewerId } } } },
           ],
         },
+        visiblePostAudienceWhere(params.viewerId),
         ...(afterClause ? [afterClause] : []),
       ],
     },
@@ -154,6 +162,7 @@ export async function getFollowingFeed(params: {
       caption: true,
       mediaUrl: true,
       mediaType: true,
+      audience: true,
       unlockAt: true,
       createdAt: true,
       authorId: true,
@@ -210,6 +219,7 @@ export async function getFollowingFeed(params: {
         id: row.id,
         ...capsule,
         mediaType: row.mediaType,
+        audience: row.audience,
         createdAt: row.createdAt.toISOString(),
         author: row.author,
         likeCount: row._count.likes,
@@ -236,6 +246,7 @@ export async function getExploreGrid(params: {
     where: {
       AND: [
         { author: visibleAuthorWhere(params.viewerId) },
+        visiblePostAudienceWhere(params.viewerId),
         ...(afterClause ? [afterClause] : []),
       ],
     },
@@ -246,6 +257,7 @@ export async function getExploreGrid(params: {
       authorId: true,
       mediaUrl: true,
       mediaType: true,
+      audience: true,
       caption: true,
       unlockAt: true,
       createdAt: true,
@@ -280,6 +292,7 @@ export async function getExploreGrid(params: {
         unlockAt: capsule.unlockAt,
         isLocked: capsule.isLocked,
         mediaType: row.mediaType,
+        audience: row.audience,
         mediaCount: Math.max(row._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row._count.likes,
@@ -308,8 +321,11 @@ export async function getUserGridPosts(params: {
 
   const rows = await prisma.post.findMany({
     where: {
-      authorId: params.profileUserId,
-      ...(afterClause ?? {}),
+      AND: [
+        { authorId: params.profileUserId },
+        visiblePostAudienceWhere(params.viewerId),
+        ...(afterClause ? [afterClause] : []),
+      ],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
@@ -318,6 +334,7 @@ export async function getUserGridPosts(params: {
       authorId: true,
       mediaUrl: true,
       mediaType: true,
+      audience: true,
       caption: true,
       unlockAt: true,
       createdAt: true,
@@ -352,6 +369,7 @@ export async function getUserGridPosts(params: {
         unlockAt: capsule.unlockAt,
         isLocked: capsule.isLocked,
         mediaType: row.mediaType,
+        audience: row.audience,
         mediaCount: Math.max(row._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row._count.likes,
@@ -389,6 +407,12 @@ export async function getSavedGridPosts(params: {
     where: {
       userId: params.viewerId,
       ...collectionFilter,
+      post: {
+        AND: [
+          { author: visibleAuthorWhere(params.viewerId) },
+          visiblePostAudienceWhere(params.viewerId),
+        ],
+      },
       ...(decoded
         ? {
             OR: [
@@ -409,6 +433,7 @@ export async function getSavedGridPosts(params: {
           authorId: true,
           mediaUrl: true,
           mediaType: true,
+          audience: true,
           caption: true,
           unlockAt: true,
           createdAt: true,
@@ -445,6 +470,7 @@ export async function getSavedGridPosts(params: {
         unlockAt: capsule.unlockAt,
         isLocked: capsule.isLocked,
         mediaType: row.post.mediaType,
+        audience: row.post.audience,
         mediaCount: Math.max(row.post._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row.post._count.likes,
@@ -469,6 +495,7 @@ export async function getPostById(
       caption: true,
       mediaUrl: true,
       mediaType: true,
+      audience: true,
       unlockAt: true,
       createdAt: true,
       authorId: true,
@@ -510,7 +537,10 @@ export async function getPostById(
 
   const isOwner = row.authorId === viewerId;
   if (!isOwner) {
-    const allowed = await canViewUserContent(row.authorId, viewerId);
+    const allowed = await canViewPost(
+      { authorId: row.authorId, audience: row.audience },
+      viewerId
+    );
     if (!allowed) {
       return null;
     }
@@ -528,6 +558,7 @@ export async function getPostById(
     id: row.id,
     ...capsule,
     mediaType: row.mediaType,
+    audience: row.audience,
     createdAt: row.createdAt.toISOString(),
     author: row.author,
     likeCount: row._count.likes,
@@ -570,6 +601,7 @@ export async function getTagGridPosts(params: {
           },
         },
         { author: visibleAuthorWhere(params.viewerId) },
+        visiblePostAudienceWhere(params.viewerId),
         {
           OR: [
             { unlockAt: null },
@@ -587,6 +619,7 @@ export async function getTagGridPosts(params: {
       authorId: true,
       mediaUrl: true,
       mediaType: true,
+      audience: true,
       caption: true,
       unlockAt: true,
       createdAt: true,
@@ -621,6 +654,7 @@ export async function getTagGridPosts(params: {
         unlockAt: capsule.unlockAt,
         isLocked: capsule.isLocked,
         mediaType: row.mediaType,
+        audience: row.audience,
         mediaCount: Math.max(row._count.mediaItems ?? 0, 1),
         isOwner,
         likeCount: row._count.likes,

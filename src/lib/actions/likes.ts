@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { createNotification, removeNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { canViewUserContent } from "@/lib/privacy";
+import { canViewPost } from "@/lib/privacy";
 import { isPostLocked } from "@/lib/time-capsule";
 
 function getPrismaCode(error: unknown): string | null {
@@ -31,20 +31,23 @@ export async function toggleLike(
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true, unlockAt: true },
+    select: { id: true, authorId: true, audience: true, unlockAt: true },
   });
   if (!post) {
     return fail("Post not found.");
   }
 
-  // Prevent liking someone else's private post or locked time capsule.
+  // Prevent liking someone else's private/close-friends post or locked time capsule.
   if (post.authorId !== user.id) {
     if (isPostLocked(post.unlockAt)) {
       return fail("This time capsule is still locked.");
     }
-    const allowed = await canViewUserContent(post.authorId, user.id);
+    const allowed = await canViewPost(
+      { authorId: post.authorId, audience: post.audience },
+      user.id
+    );
     if (!allowed) {
-      return fail("This account is private.");
+      return fail("You do not have access to this post.");
     }
   }
 

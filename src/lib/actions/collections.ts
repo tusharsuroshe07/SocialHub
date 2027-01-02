@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
-import { canViewUserContent } from "@/lib/privacy";
+import { canViewPost } from "@/lib/privacy";
 import {
   createCollectionSchema,
   saveToCollectionSchema,
@@ -95,16 +95,19 @@ export async function savePostToCollection(
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, audience: true },
   });
   if (!post) {
     return fail("Post not found.");
   }
 
   if (post.authorId !== user.id) {
-    const allowed = await canViewUserContent(post.authorId, user.id);
+    const allowed = await canViewPost(
+      { authorId: post.authorId, audience: post.audience },
+      user.id
+    );
     if (!allowed) {
-      return fail("This account is private.");
+      return fail("You do not have access to this post.");
     }
   }
 

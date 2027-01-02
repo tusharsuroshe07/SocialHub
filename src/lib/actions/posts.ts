@@ -34,6 +34,7 @@ export async function createPost(
         mediaUrl: parsed.data.mediaUrl,
         mediaPublicId: parsed.data.mediaPublicId,
         mediaType: parsed.data.mediaType,
+        audience: parsed.data.audience,
         unlockAt: parsed.data.unlockAt ?? null,
         mediaItems: {
           create: parsed.data.mediaItems.map((item, position) => ({
@@ -52,6 +53,7 @@ export async function createPost(
       authorId: user.id,
       caption: parsed.data.caption ?? null,
       isLockedCapsule: isPostLocked(parsed.data.unlockAt),
+      audience: parsed.data.audience,
     });
 
     revalidatePath("/");
@@ -149,7 +151,7 @@ export async function updatePostCaption(
 
   const post = await prisma.post.findUnique({
     where: { id: parsed.data.postId },
-    select: { id: true, authorId: true, unlockAt: true },
+    select: { id: true, authorId: true, unlockAt: true, audience: true },
   });
 
   if (!post) {
@@ -173,6 +175,7 @@ export async function updatePostCaption(
       authorId: user.id,
       caption: updated.caption,
       isLockedCapsule: isPostLocked(post.unlockAt),
+      audience: post.audience,
     });
 
     revalidatePath("/");

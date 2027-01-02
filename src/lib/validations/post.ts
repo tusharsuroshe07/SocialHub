@@ -96,6 +96,7 @@ export function createPostSchema(cloudName: string) {
           `You can attach up to ${MAX_CAROUSEL_ITEMS} photos or videos per post.`
         )
         .optional(),
+      audience: z.enum(["PUBLIC", "CLOSE_FRIENDS"]).optional(),
       unlockAt: optionalUnlockAtSchema,
     })
     .superRefine((data, ctx) => {
@@ -131,6 +132,7 @@ export function createPostSchema(cloudName: string) {
       const cover = items[0];
       return {
         caption: data.caption,
+        audience: data.audience ?? "PUBLIC",
         unlockAt: data.unlockAt,
         mediaUrl: cover.mediaUrl,
         mediaPublicId: cover.mediaPublicId,

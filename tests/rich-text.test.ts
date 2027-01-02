@@ -87,7 +87,8 @@ describe("getTagGridPosts", () => {
       },
     });
     expect(where.AND[1]).toHaveProperty("author");
-    expect(where.AND[2].OR).toEqual([
+    expect(where.AND[2]).toHaveProperty("OR");
+    expect(where.AND[3].OR).toEqual([
       { unlockAt: null },
       { unlockAt: { lte: expect.any(Date) } },
       { authorId: "viewer_1" },

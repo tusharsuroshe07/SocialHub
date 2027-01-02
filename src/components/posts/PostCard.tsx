@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MessageCircle } from "lucide-react";
+import { MessageCircle, Star } from "lucide-react";
 import { BookmarkButton } from "@/components/posts/BookmarkButton";
 import { CopyLinkButton } from "@/components/posts/CopyLinkButton";
 import { DeletePostButton } from "@/components/posts/DeletePostButton";
@@ -49,12 +49,20 @@ export function PostCard({ post, priority = false, onDeleted }: PostCardProps) {
           href={`/u/${post.author.username}`}
           className="flex min-w-0 items-center gap-2.5"
         >
-          <UserAvatar
-            src={post.author.image}
-            name={post.author.name}
-            username={post.author.username}
-            size="sm"
-          />
+          <div
+            className={
+              post.audience === "CLOSE_FRIENDS"
+                ? "rounded-full p-0.5 ring-2 ring-emerald-500"
+                : undefined
+            }
+          >
+            <UserAvatar
+              src={post.author.image}
+              name={post.author.name}
+              username={post.author.username}
+              size="sm"
+            />
+          </div>
           <div className="min-w-0">
             <span className="truncate text-sm font-semibold hover:opacity-80">
               {post.author.username}
@@ -62,6 +70,12 @@ export function PostCard({ post, priority = false, onDeleted }: PostCardProps) {
             <span className="ml-2 text-xs text-muted-foreground">
               · {formatRelativeTime(post.createdAt)}
             </span>
+            {post.audience === "CLOSE_FRIENDS" ? (
+              <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                <Star className="size-2.5 fill-current" />
+                Close Friends
+              </span>
+            ) : null}
           </div>
         </Link>
 
