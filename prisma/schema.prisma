@@ -1,3 +1,9 @@
+// ---------------------------------------------------------------------------
+// Prisma Client & Database Configuration
+// ---------------------------------------------------------------------------
+// Connection URLs live in prisma.config.ts (Prisma 7 convention).
+// Migrations use DIRECT_URL; runtime queries use Neon's pooled DATABASE_URL.
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,11 +13,17 @@ datasource db {
   provider = "postgresql"
 }
 
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+/// Type of uploaded media attached to a post or carousel slide.
 enum MediaType {
   IMAGE
   VIDEO
 }
 
+/// Event types shown inside the Notifications bell dropdown and /notifications page.
 enum NotificationType {
   LIKE
   COMMENT
@@ -19,23 +31,29 @@ enum NotificationType {
   FOLLOW_REQUEST
 }
 
+/// Lifecycle state for follow requests sent to private accounts.
 enum FollowRequestStatus {
   PENDING
   ACCEPTED
   DECLINED
 }
 
+// ---------------------------------------------------------------------------
+// Core Account & Auth Models
+// ---------------------------------------------------------------------------
+
+/// Stores registered Social Hub accounts, profile metadata, and privacy settings.
 model User {
   id            String    @id @default(cuid())
   name          String?
-  username      String    @unique
-  email         String    @unique
+  username      String    @unique /// Lowercase handle (3–24 chars: letters, numbers, underscores).
+  email         String    @unique /// Private login email; never selected in public/feed queries.
   emailVerified DateTime?
-  passwordHash  String?
-  image         String?
-  imagePublicId String?
+  passwordHash  String?   /// Bcrypt hash for email/password login (null for OAuth-only users).
+  image         String?   /// Profile avatar URL hosted on Cloudinary.
+  imagePublicId String?   /// Cloudinary public_id used to delete old avatars on replace/remove.
   bio           String?   @db.VarChar(150)
-  isPrivate     Boolean   @default(false)
+  isPrivate     Boolean   @default(false) /// When true, only approved followers can view posts & lists.
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -54,7 +72,7 @@ model User {
   notificationsSent      Notification[]  @relation("NotificationActor")
 }
 
-// Auth.js Prisma Adapter tables (kept for optional Google/GitHub OAuth)
+/// Auth.js table linking external OAuth accounts (Google, GitHub) to a local User.
 model Account {
   userId            String
   type              String
@@ -75,6 +93,7 @@ model Account {
   @@id([provider, providerAccountId])
 }
 
+/// Auth.js database session table (kept for optional database-backed sessions).
 model Session {
   sessionToken String   @unique
   userId       String
@@ -85,6 +104,7 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Auth.js table for short-lived email verification / magic-link tokens.
 model VerificationToken {
   identifier String
   token      String
@@ -93,14 +113,20 @@ model VerificationToken {
   @@id([identifier, token])
 }
 
+// ---------------------------------------------------------------------------
+// Content & Media Models
+// ---------------------------------------------------------------------------
+
+/// Visual post (photo or video required; caption optional).
+/// For carousel posts, mediaUrl/mediaPublicId/mediaType mirror slide 0 as the cover.
 model Post {
   id            String    @id @default(cuid())
   authorId      String
   caption       String?   @db.VarChar(2200)
-  mediaUrl      String
-  mediaPublicId String
+  mediaUrl      String    /// Cover media URL (Cloudinary secure_url).
+  mediaPublicId String    /// Cover Cloudinary public_id for deletion cleanup.
   mediaType     MediaType
-  unlockAt      DateTime?
+  unlockAt      DateTime? /// Optional Time-Capsule unlock date (hidden on server until then).
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -115,13 +141,15 @@ model Post {
   @@index([createdAt(sort: Desc)])
 }
 
+/// Individual slide belonging to a multi-photo/video carousel post (up to 10 slides).
+/// Ordered by zero-based `position`; deleted automatically if the parent Post is removed.
 model PostMedia {
   id        String    @id @default(cuid())
   postId    String
   url       String
-  publicId  String
+  publicId  String    /// Cloudinary public_id protected from /api/uploads/discard while live.
   mediaType MediaType
-  position  Int
+  position  Int       /// Slide order (0 = cover image/video).
   createdAt DateTime  @default(now())
 
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
@@ -130,6 +158,11 @@ model PostMedia {
   @@index([postId, position])
 }
 
+// ---------------------------------------------------------------------------
+// Engagement Models (Likes, Comments, Saved Collections)
+// ---------------------------------------------------------------------------
+
+/// Tracks which users liked which posts. Composite PK prevents duplicate likes.
 model Like {
   userId    String
   postId    String
@@ -141,6 +174,8 @@ model Like {
   @@id([userId, postId])
 }
 
+/// Private named board inside a user's Saved tab (e.g., "Travel", "Portraits").
+/// Deleting a collection keeps its saved posts safely inside "All saved".
 model Collection {
   id        String   @id @default(cuid())
   userId    String
@@ -155,10 +190,12 @@ model Collection {
   @@index([userId, createdAt(sort: Desc)])
 }
 
+/// Private saved post belonging to a user. Optionally assigned to one Collection board.
+/// When collectionId is null, the post appears only under "All saved".
 model Bookmark {
   userId       String
   postId       String
-  collectionId String?
+  collectionId String? /// Set to null automatically if the Collection board is deleted.
   createdAt    DateTime @default(now())
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -170,6 +207,7 @@ model Bookmark {
   @@index([userId, collectionId, createdAt(sort: Desc)])
 }
 
+/// Text comments displayed oldest-first under a post on /p/[id].
 model Comment {
   id        String   @id @default(cuid())
   postId    String
@@ -185,6 +223,12 @@ model Comment {
   @@index([postId, createdAt(sort: Asc)])
 }
 
+// ---------------------------------------------------------------------------
+// Social Graph Models (Follows & Requests)
+// ---------------------------------------------------------------------------
+
+/// Directed follow relationship: `followerId` follows `followingId`.
+/// Composite PK guarantees one follow edge per user pair.
 model Follow {
   followerId  String
   followingId String
@@ -197,6 +241,8 @@ model Follow {
   @@index([followingId])
 }
 
+/// Pending/resolved request sent by `fromId` to follow a private account (`toId`).
+/// Accepting promotes it into a Follow row and clears the request.
 model FollowRequest {
   id        String              @id @default(cuid())
   fromId    String
@@ -212,14 +258,20 @@ model FollowRequest {
   @@index([toId, status, createdAt(sort: Desc)])
 }
 
+// ---------------------------------------------------------------------------
+// Notifications Model
+// ---------------------------------------------------------------------------
+
+/// Activity alerts delivered to `recipientId` when `actorId` likes, comments,
+/// follows, or requests to follow them. Unread items have `readAt = null`.
 model Notification {
   id          String           @id @default(cuid())
   recipientId String
   actorId     String
   type        NotificationType
-  postId      String?
-  commentId   String?
-  readAt      DateTime?
+  postId      String?          /// Set for LIKE and COMMENT notifications.
+  commentId   String?          /// Set for COMMENT notifications.
+  readAt      DateTime?        /// Null until the recipient marks it read.
   createdAt   DateTime         @default(now())
 
   recipient User     @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
