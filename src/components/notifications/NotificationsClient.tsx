@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCheck, Heart, Loader2, MessageCircle, UserPlus } from "lucide-react";
+import { AtSign, Bell, CheckCheck, Heart, Loader2, MessageCircle, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useUnreadNotifications } from "@/components/layout/UnreadNotificationsProvider";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -33,6 +33,8 @@ function getActionCopy(type: NotificationDTO["type"]): string {
       return "started following you.";
     case "FOLLOW_REQUEST":
       return "requested to follow you.";
+    case "MENTION":
+      return "mentioned you in a post.";
   }
 }
 
@@ -46,6 +48,8 @@ function getTypeIcon(type: NotificationDTO["type"]) {
       return <UserPlus className="size-3.5 text-violet-500" />;
     case "FOLLOW_REQUEST":
       return <UserPlus className="size-3.5 text-amber-500" />;
+    case "MENTION":
+      return <AtSign className="size-3.5 text-emerald-500" />;
   }
 }
 

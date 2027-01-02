@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { canViewUserContent, visibleAuthorWhere } from "@/lib/privacy";
-import { hasHashtag, normalizeTag } from "@/lib/rich-text";
+import { normalizeTag } from "@/lib/rich-text";
 import { isPostLocked } from "@/lib/time-capsule";
 
 // None of these queries select `passwordHash` or `email` so private account
@@ -558,12 +558,17 @@ export async function getTagGridPosts(params: {
   const afterClause = cursorWhere(params.cursor);
   const now = new Date();
 
-  // Over-fetch slightly so exact boundary filtering (`#cat` vs `#caterpillar`)
-  // still fills full pages without needing a separate Hashtag join table.
+  // Query via indexed PostHashtag -> Hashtag join so exact tag lookups stay fast at scale.
   const rows = await prisma.post.findMany({
     where: {
       AND: [
-        { caption: { contains: `#${normalized}`, mode: "insensitive" } },
+        {
+          hashtags: {
+            some: {
+              hashtag: { name: normalized },
+            },
+          },
+        },
         { author: visibleAuthorWhere(params.viewerId) },
         {
           OR: [
@@ -576,7 +581,7 @@ export async function getTagGridPosts(params: {
       ],
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: (limit + 1) * 2,
+    take: limit + 1,
     select: {
       id: true,
       authorId: true,
@@ -595,9 +600,8 @@ export async function getTagGridPosts(params: {
     },
   });
 
-  const exactRows = rows.filter((row) => hasHashtag(row.caption, normalized));
-  const hasMore = exactRows.length > limit;
-  const pageRows = hasMore ? exactRows.slice(0, limit) : exactRows;
+  const hasMore = rows.length > limit;
+  const pageRows = hasMore ? rows.slice(0, limit) : rows;
   const lastRow = pageRows[pageRows.length - 1];
 
   return {

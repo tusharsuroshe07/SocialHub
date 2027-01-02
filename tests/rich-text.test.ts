@@ -58,7 +58,7 @@ describe("getTagGridPosts", () => {
     expect(mockPostFindMany).not.toHaveBeenCalled();
   });
 
-  it("filters exact hashtag matches and excludes other users' locked capsules in the DB query", async () => {
+  it("queries indexed PostHashtag relation and excludes private/locked posts", async () => {
     mockPostFindMany.mockResolvedValueOnce([
       {
         id: "post_exact",
@@ -68,17 +68,7 @@ describe("getTagGridPosts", () => {
         caption: "Morning #cat walk",
         unlockAt: null,
         createdAt: new Date("2026-12-30T10:00:00.000Z"),
-        _count: { likes: 3, comments: 1 },
-      },
-      {
-        id: "post_prefix_false_positive",
-        authorId: "u2",
-        mediaUrl: "https://res.cloudinary.com/demo/image/upload/v1/b.jpg",
-        mediaType: "IMAGE",
-        caption: "Tiny #caterpillar leaf",
-        unlockAt: null,
-        createdAt: new Date("2026-12-29T10:00:00.000Z"),
-        _count: { likes: 1, comments: 0 },
+        _count: { likes: 3, comments: 1, mediaItems: 1 },
       },
     ]);
 
@@ -90,7 +80,11 @@ describe("getTagGridPosts", () => {
 
     const where = mockPostFindMany.mock.calls[0][0].where;
     expect(where.AND[0]).toEqual({
-      caption: { contains: "#cat", mode: "insensitive" },
+      hashtags: {
+        some: {
+          hashtag: { name: "cat" },
+        },
+      },
     });
     expect(where.AND[1]).toHaveProperty("author");
     expect(where.AND[2].OR).toEqual([

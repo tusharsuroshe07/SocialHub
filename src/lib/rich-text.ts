@@ -70,3 +70,27 @@ export function hasHashtag(text: string | null | undefined, tag: string): boolea
     (token) => token.type === "hashtag" && token.tag === normalized
   );
 }
+
+/** Extracts unique lowercase hashtag names (without `#`) from plain text. */
+export function extractHashtags(text: string | null | undefined): string[] {
+  if (!text) return [];
+  const tags = new Set<string>();
+  for (const token of tokenizeRichText(text)) {
+    if (token.type === "hashtag") {
+      tags.add(token.tag);
+    }
+  }
+  return Array.from(tags);
+}
+
+/** Extracts unique lowercase mentioned usernames (without `@`) from plain text. */
+export function extractMentions(text: string | null | undefined): string[] {
+  if (!text) return [];
+  const usernames = new Set<string>();
+  for (const token of tokenizeRichText(text)) {
+    if (token.type === "mention") {
+      usernames.add(token.username);
+    }
+  }
+  return Array.from(usernames);
+}

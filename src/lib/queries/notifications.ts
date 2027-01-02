@@ -3,7 +3,7 @@ import type { PaginatedResult } from "@/lib/queries/posts";
 
 export interface NotificationDTO {
   id: string;
-  type: "LIKE" | "COMMENT" | "FOLLOW" | "FOLLOW_REQUEST";
+  type: "LIKE" | "COMMENT" | "FOLLOW" | "FOLLOW_REQUEST" | "MENTION";
   readAt: string | null;
   createdAt: string;
   actor: {

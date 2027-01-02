@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { destroyCloudinaryAsset, getCloudinaryCloudName } from "@/lib/cloudinary";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
+import { syncPostMentionsAndHashtags } from "@/lib/post-metadata";
 import { prisma } from "@/lib/prisma";
+import { isPostLocked } from "@/lib/time-capsule";
 import { createPostSchema, updatePostCaptionSchema } from "@/lib/validations/post";
 
 /**
@@ -45,8 +47,16 @@ export async function createPost(
       select: { id: true },
     });
 
+    await syncPostMentionsAndHashtags({
+      postId: post.id,
+      authorId: user.id,
+      caption: parsed.data.caption ?? null,
+      isLockedCapsule: isPostLocked(parsed.data.unlockAt),
+    });
+
     revalidatePath("/");
     revalidatePath("/explore");
+    revalidatePath("/notifications");
     revalidatePath(`/u/${user.username}`);
 
     return ok({ id: post.id });
@@ -139,7 +149,7 @@ export async function updatePostCaption(
 
   const post = await prisma.post.findUnique({
     where: { id: parsed.data.postId },
-    select: { id: true, authorId: true },
+    select: { id: true, authorId: true, unlockAt: true },
   });
 
   if (!post) {
@@ -158,8 +168,16 @@ export async function updatePostCaption(
       select: { id: true, caption: true },
     });
 
+    await syncPostMentionsAndHashtags({
+      postId: post.id,
+      authorId: user.id,
+      caption: updated.caption,
+      isLockedCapsule: isPostLocked(post.unlockAt),
+    });
+
     revalidatePath("/");
     revalidatePath("/explore");
+    revalidatePath("/notifications");
     revalidatePath(`/u/${user.username}`);
     revalidatePath(`/p/${post.id}`);
 

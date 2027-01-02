@@ -18,6 +18,9 @@ const {
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireUser: mockRequireUser }));
+vi.mock("@/lib/post-metadata", () => ({
+  syncPostMentionsAndHashtags: vi.fn(),
+}));
 vi.mock("@/lib/cloudinary", () => ({
   getCloudinaryCloudName: () => "mycloud",
   destroyCloudinaryAsset: mockDestroy,
