@@ -9,7 +9,9 @@ export interface PublicUserCard {
   name: string | null;
   image: string | null;
   bio: string | null;
+  isPrivate?: boolean;
   isFollowing: boolean;
+  isRequested?: boolean;
   isSelf: boolean;
 }
 
@@ -19,11 +21,13 @@ export interface ProfileSummary {
   name: string | null;
   image: string | null;
   bio: string | null;
+  isPrivate: boolean;
   createdAt: Date;
   postsCount: number;
   followersCount: number;
   followingCount: number;
   isFollowing: boolean;
+  isRequested: boolean;
   isOwner: boolean;
 }
 
@@ -46,6 +50,7 @@ export async function getProfileByUsername(
       name: true,
       image: true,
       bio: true,
+      isPrivate: true,
       createdAt: true,
       _count: {
         select: {
@@ -54,10 +59,15 @@ export async function getProfileByUsername(
           following: true,
         },
       },
-      // Filter followers to the current viewer to compute `isFollowing` in one query.
+      // Filter followers & pending requests to the current viewer in one query.
       followers: {
         where: { followerId: viewerId },
         select: { followerId: true },
+        take: 1,
+      },
+      followRequestsReceived: {
+        where: { fromId: viewerId, status: "PENDING" },
+        select: { id: true },
         take: 1,
       },
     },
@@ -71,11 +81,13 @@ export async function getProfileByUsername(
     name: user.name,
     image: user.image,
     bio: user.bio,
+    isPrivate: user.isPrivate,
     createdAt: user.createdAt,
     postsCount: user._count.posts,
     followersCount: user._count.followers,
     followingCount: user._count.following,
     isFollowing: user.followers.length > 0,
+    isRequested: user.followRequestsReceived.length > 0,
     isOwner: user.id === viewerId,
   };
 }
@@ -100,12 +112,24 @@ export async function getSuggestedUsers(
       name: true,
       image: true,
       bio: true,
+      isPrivate: true,
+      followRequestsReceived: {
+        where: { fromId: viewerId, status: "PENDING" },
+        select: { id: true },
+        take: 1,
+      },
     },
   });
 
   return users.map((u) => ({
-    ...u,
+    id: u.id,
+    username: u.username,
+    name: u.name,
+    image: u.image,
+    bio: u.bio,
+    isPrivate: u.isPrivate,
     isFollowing: false,
+    isRequested: u.followRequestsReceived.length > 0,
     isSelf: false,
   }));
 }
@@ -134,9 +158,15 @@ export async function searchUsers(
       name: true,
       image: true,
       bio: true,
+      isPrivate: true,
       followers: {
         where: { followerId: viewerId },
         select: { followerId: true },
+        take: 1,
+      },
+      followRequestsReceived: {
+        where: { fromId: viewerId, status: "PENDING" },
+        select: { id: true },
         take: 1,
       },
     },
@@ -148,7 +178,9 @@ export async function searchUsers(
     name: u.name,
     image: u.image,
     bio: u.bio,
+    isPrivate: u.isPrivate,
     isFollowing: u.followers.length > 0,
+    isRequested: u.followRequestsReceived.length > 0,
     isSelf: u.id === viewerId,
   }));
 }

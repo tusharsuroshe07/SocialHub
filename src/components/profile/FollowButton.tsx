@@ -8,50 +8,65 @@ import { toggleFollow } from "@/lib/actions/follow";
 interface FollowButtonProps {
   targetUserId: string;
   initialFollowing: boolean;
+  initialRequested?: boolean;
   size?: "sm" | "default";
-  onFollowChange?: (following: boolean, followerCount: number) => void;
+  onFollowChange?: (
+    following: boolean,
+    followerCount: number,
+    requested: boolean
+  ) => void;
 }
 
 /**
- * Optimistic Follow/Following toggle:
- * Flips the button state immediately on click, calls the Server Action in a
- * transition, and rolls back with a toast if PostgreSQL rejects the change.
+ * Optimistic Follow / Requested / Following toggle:
+ * - Public accounts toggle straight between Follow and Following.
+ * - Private accounts toggle between Follow and Requested until accepted.
  */
 export function FollowButton({
   targetUserId,
   initialFollowing,
+  initialRequested = false,
   size = "default",
   onFollowChange,
 }: FollowButtonProps) {
   const [following, setFollowing] = React.useState(initialFollowing);
+  const [requested, setRequested] = React.useState(initialRequested);
   const [isPending, startTransition] = React.useTransition();
 
   function handleClick() {
-    const previous = following;
-    setFollowing(!previous);
+    const prevFollowing = following;
+    const prevRequested = requested;
 
     startTransition(async () => {
       const result = await toggleFollow(targetUserId);
       if (!result.ok) {
-        // Roll back optimistic state if the server action failed.
-        setFollowing(previous);
+        setFollowing(prevFollowing);
+        setRequested(prevRequested);
         toast.error(result.error);
         return;
       }
       setFollowing(result.data.following);
-      onFollowChange?.(result.data.following, result.data.followerCount);
+      setRequested(result.data.requested);
+      onFollowChange?.(
+        result.data.following,
+        result.data.followerCount,
+        result.data.requested
+      );
     });
   }
+
+  const label = following ? "Following" : requested ? "Requested" : "Follow";
+  const variant = following ? "secondary" : requested ? "outline" : "default";
 
   return (
     <Button
       type="button"
       size={size}
-      variant={following ? "secondary" : "default"}
+      variant={variant}
       disabled={isPending}
       onClick={handleClick}
     >
-      {following ? "Following" : "Follow"}
+      {label}
     </Button>
   );
 }

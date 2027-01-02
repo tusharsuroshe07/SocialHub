@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { canViewUserContent, visibleAuthorWhere } from "@/lib/privacy";
 import { hasHashtag, normalizeTag } from "@/lib/rich-text";
 import { isPostLocked } from "@/lib/time-capsule";
 
@@ -232,7 +233,12 @@ export async function getExploreGrid(params: {
   const afterClause = cursorWhere(params.cursor);
 
   const rows = await prisma.post.findMany({
-    where: afterClause,
+    where: {
+      AND: [
+        { author: visibleAuthorWhere(params.viewerId) },
+        ...(afterClause ? [afterClause] : []),
+      ],
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit + 1,
     select: {
@@ -292,6 +298,11 @@ export async function getUserGridPosts(params: {
   cursor?: string | null;
   limit?: number;
 }): Promise<PaginatedResult<PostGridTile>> {
+  const allowed = await canViewUserContent(params.profileUserId, params.viewerId);
+  if (!allowed) {
+    return { items: [], nextCursor: null };
+  }
+
   const limit = Math.min(Math.max(Math.floor(params.limit ?? 18), 1), 36);
   const afterClause = cursorWhere(params.cursor);
 
@@ -498,6 +509,12 @@ export async function getPostById(
   if (!row) return null;
 
   const isOwner = row.authorId === viewerId;
+  if (!isOwner) {
+    const allowed = await canViewUserContent(row.authorId, viewerId);
+    if (!allowed) {
+      return null;
+    }
+  }
   const capsule = redactCapsuleContent({
     mediaUrl: row.mediaUrl,
     mediaType: row.mediaType,
@@ -547,6 +564,7 @@ export async function getTagGridPosts(params: {
     where: {
       AND: [
         { caption: { contains: `#${normalized}`, mode: "insensitive" } },
+        { author: visibleAuthorWhere(params.viewerId) },
         {
           OR: [
             { unlockAt: null },

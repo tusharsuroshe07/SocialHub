@@ -12,6 +12,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
 } from "@/lib/actions/notifications";
+import { respondToFollowRequest } from "@/lib/actions/follow";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { NotificationDTO } from "@/lib/queries/notifications";
 import type { PaginatedResult } from "@/lib/queries/posts";
@@ -30,6 +31,8 @@ function getActionCopy(type: NotificationDTO["type"]): string {
       return "commented on your post.";
     case "FOLLOW":
       return "started following you.";
+    case "FOLLOW_REQUEST":
+      return "requested to follow you.";
   }
 }
 
@@ -41,6 +44,8 @@ function getTypeIcon(type: NotificationDTO["type"]) {
       return <MessageCircle className="size-3.5 text-sky-500" />;
     case "FOLLOW":
       return <UserPlus className="size-3.5 text-violet-500" />;
+    case "FOLLOW_REQUEST":
+      return <UserPlus className="size-3.5 text-amber-500" />;
   }
 }
 
@@ -58,9 +63,35 @@ export function NotificationsClient({
   const [items, setItems] = React.useState(initialItems);
   const [nextCursor, setNextCursor] = React.useState(initialNextCursor);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  const [busyRequestId, setBusyRequestId] = React.useState<string | null>(null);
   const [markingAll, startMarkAll] = React.useTransition();
 
   const unreadCount = items.filter((item) => !item.readAt).length;
+
+  async function handleFollowRequestDecision(
+    item: NotificationDTO,
+    decision: "ACCEPT" | "DECLINE"
+  ) {
+    if (busyRequestId) return;
+    setBusyRequestId(item.id);
+    try {
+      const result = await respondToFollowRequest(item.actor.id, decision);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      setItems((prev) => prev.filter((n) => n.id !== item.id));
+      toast.success(
+        decision === "ACCEPT"
+          ? `@${item.actor.username} is now following you.`
+          : "Follow request declined."
+      );
+      void refreshUnreadCount();
+      router.refresh();
+    } finally {
+      setBusyRequestId(null);
+    }
+  }
 
   async function handleOpen(item: NotificationDTO) {
     const targetHref =
@@ -163,15 +194,20 @@ export function NotificationsClient({
         <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
           {items.map((item) => {
             const isUnread = !item.readAt;
+            const isFollowRequest = item.type === "FOLLOW_REQUEST";
             return (
-              <li key={item.id}>
+              <li
+                key={item.id}
+                className={cn(
+                  "flex items-center gap-3 px-4 py-3 transition-colors",
+                  isUnread && "bg-muted/35",
+                  !isFollowRequest && "hover:bg-muted/60"
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => handleOpen(item)}
-                  className={cn(
-                    "flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60",
-                    isUnread && "bg-muted/35"
-                  )}
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-left"
                 >
                   <div className="relative shrink-0">
                     <UserAvatar
@@ -196,32 +232,56 @@ export function NotificationsClient({
                       {formatRelativeTime(item.createdAt)}
                     </p>
                   </div>
-
-                  {item.post ? (
-                    item.post.mediaType === "VIDEO" ? (
-                      <video
-                        src={item.post.mediaUrl}
-                        muted
-                        preload="metadata"
-                        className="size-11 shrink-0 rounded-md bg-black object-cover"
-                      />
-                    ) : (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.post.mediaUrl}
-                        alt="Post thumbnail"
-                        className="size-11 shrink-0 rounded-md object-cover"
-                      />
-                    )
-                  ) : null}
-
-                  {isUnread ? (
-                    <span
-                      aria-label="Unread"
-                      className="size-2 shrink-0 rounded-full bg-violet-500"
-                    />
-                  ) : null}
                 </button>
+
+                {isFollowRequest ? (
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={busyRequestId === item.id}
+                      onClick={() =>
+                        void handleFollowRequestDecision(item, "ACCEPT")
+                      }
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busyRequestId === item.id}
+                      onClick={() =>
+                        void handleFollowRequestDecision(item, "DECLINE")
+                      }
+                    >
+                      Decline
+                    </Button>
+                  </div>
+                ) : item.post ? (
+                  item.post.mediaType === "VIDEO" ? (
+                    <video
+                      src={item.post.mediaUrl}
+                      muted
+                      preload="metadata"
+                      className="size-11 shrink-0 rounded-md bg-black object-cover"
+                    />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.post.mediaUrl}
+                      alt="Post thumbnail"
+                      className="size-11 shrink-0 rounded-md object-cover"
+                    />
+                  )
+                ) : null}
+
+                {isUnread && !isFollowRequest ? (
+                  <span
+                    aria-label="Unread"
+                    className="size-2 shrink-0 rounded-full bg-violet-500"
+                  />
+                ) : null}
               </li>
             );
           })}

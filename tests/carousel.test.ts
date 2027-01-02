@@ -22,6 +22,10 @@ const {
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireUser: mockRequireUser, auth: mockAuth }));
+vi.mock("@/lib/privacy", () => ({
+  canViewUserContent: vi.fn().mockResolvedValue(true),
+  visibleAuthorWhere: () => ({ OR: [{ isPrivate: false }] }),
+}));
 vi.mock("@/lib/cloudinary", () => ({
   getCloudinaryCloudName: () => "demo",
   destroyCloudinaryAsset: mockDestroy,

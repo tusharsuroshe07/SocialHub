@@ -29,12 +29,32 @@ export async function GET(request: NextRequest, context: RouteContext) {
     );
   }
 
-  const targetExists = await prisma.user.findUnique({
+  const target = await prisma.user.findUnique({
     where: { id },
-    select: { id: true },
+    select: {
+      id: true,
+      isPrivate: true,
+      followers: {
+        where: { followerId: session.user.id },
+        select: { followerId: true },
+        take: 1,
+      },
+    },
   });
-  if (!targetExists) {
+  if (!target) {
     return NextResponse.json({ error: "User not found." }, { status: 404 });
+  }
+
+  // Block non-followers from browsing a private account's followers/following lists.
+  if (
+    target.isPrivate &&
+    target.id !== session.user.id &&
+    target.followers.length === 0
+  ) {
+    return NextResponse.json(
+      { error: "This account is private." },
+      { status: 403 }
+    );
   }
 
   const cursor = request.nextUrl.searchParams.get("cursor");

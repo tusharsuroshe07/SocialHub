@@ -13,6 +13,7 @@ export default async function EditProfilePage() {
       username: true,
       bio: true,
       image: true,
+      isPrivate: true,
     },
   });
 
@@ -25,6 +26,7 @@ export default async function EditProfilePage() {
           username: user?.username ?? sessionUser.username,
           bio: user?.bio ?? "",
           image: user?.image ?? null,
+          isPrivate: user?.isPrivate ?? false,
         }}
       />
     </div>

@@ -15,13 +15,15 @@ function getPrismaCode(error: unknown): string | null {
 }
 
 /**
- * Toggles the Follow relationship between the signed-in user and `targetUserId`.
- * Enforces self-follow prevention on the server and returns the updated follower count
- * so optimistic UI buttons stay in sync with PostgreSQL.
+ * Toggles the Follow relationship (or FollowRequest for private accounts)
+ * between the signed-in user and `targetUserId`.
+ * Enforces self-follow prevention on the server and returns authoritative counts.
  */
 export async function toggleFollow(
   targetUserId: string
-): Promise<ActionResult<{ following: boolean; followerCount: number }>> {
+): Promise<
+  ActionResult<{ following: boolean; requested: boolean; followerCount: number }>
+> {
   const user = await requireUser();
 
   if (!targetUserId || targetUserId === user.id) {
@@ -30,15 +32,14 @@ export async function toggleFollow(
 
   const target = await prisma.user.findUnique({
     where: { id: targetUserId },
-    select: { id: true, username: true },
+    select: { id: true, username: true, isPrivate: true },
   });
 
   if (!target) {
     return fail("User not found.");
   }
 
-  // Composite primary key lookup (`followerId_followingId`).
-  const existing = await prisma.follow.findUnique({
+  const existingFollow = await prisma.follow.findUnique({
     where: {
       followerId_followingId: {
         followerId: user.id,
@@ -48,9 +49,11 @@ export async function toggleFollow(
     select: { followerId: true },
   });
 
-  let following: boolean;
+  let following = false;
+  let requested = false;
+
   try {
-    if (existing) {
+    if (existingFollow) {
       await prisma.follow.delete({
         where: {
           followerId_followingId: {
@@ -59,7 +62,58 @@ export async function toggleFollow(
           },
         },
       });
+      await removeNotification({
+        recipientId: target.id,
+        actorId: user.id,
+        type: "FOLLOW",
+      });
       following = false;
+      requested = false;
+    } else if (target.isPrivate) {
+      const existingRequest = await prisma.followRequest.findUnique({
+        where: {
+          fromId_toId: {
+            fromId: user.id,
+            toId: target.id,
+          },
+        },
+        select: { id: true, status: true },
+      });
+
+      if (existingRequest && existingRequest.status === "PENDING") {
+        await prisma.followRequest.delete({
+          where: { id: existingRequest.id },
+        });
+        await removeNotification({
+          recipientId: target.id,
+          actorId: user.id,
+          type: "FOLLOW_REQUEST",
+        });
+        requested = false;
+      } else {
+        await prisma.followRequest.upsert({
+          where: {
+            fromId_toId: {
+              fromId: user.id,
+              toId: target.id,
+            },
+          },
+          create: {
+            fromId: user.id,
+            toId: target.id,
+            status: "PENDING",
+          },
+          update: {
+            status: "PENDING",
+          },
+        });
+        await createNotification({
+          recipientId: target.id,
+          actorId: user.id,
+          type: "FOLLOW_REQUEST",
+        });
+        requested = true;
+      }
     } else {
       await prisma.follow.create({
         data: {
@@ -67,15 +121,21 @@ export async function toggleFollow(
           followingId: target.id,
         },
       });
+      await createNotification({
+        recipientId: target.id,
+        actorId: user.id,
+        type: "FOLLOW",
+      });
       following = true;
     }
   } catch (error) {
     const code = getPrismaCode(error);
-    // Treat concurrent double-clicks idempotently instead of throwing.
     if (code === "P2002") {
-      following = true;
+      following = !target.isPrivate;
+      requested = target.isPrivate;
     } else if (code === "P2025") {
       following = false;
+      requested = false;
     } else {
       console.error("toggleFollow failed:", error);
       return fail("Could not update follow status right now.");
@@ -86,25 +146,83 @@ export async function toggleFollow(
     where: { followingId: target.id },
   });
 
-  if (following) {
-    await createNotification({
-      recipientId: target.id,
-      actorId: user.id,
-      type: "FOLLOW",
-    });
-  } else {
-    await removeNotification({
-      recipientId: target.id,
-      actorId: user.id,
-      type: "FOLLOW",
-    });
-  }
-
   revalidatePath("/");
+  revalidatePath("/explore");
   revalidatePath("/search");
   revalidatePath("/notifications");
   revalidatePath(`/u/${target.username}`);
   revalidatePath(`/u/${user.username}`);
 
-  return ok({ following, followerCount });
+  return ok({ following, requested, followerCount });
+}
+
+/**
+ * Lets a private account owner accept or decline a pending follow request.
+ * Accept creates the `Follow` row atomically and clears the `FOLLOW_REQUEST` alert.
+ */
+export async function respondToFollowRequest(
+  fromUserId: string,
+  decision: "ACCEPT" | "DECLINE"
+): Promise<ActionResult<{ status: "ACCEPTED" | "DECLINED" }>> {
+  const user = await requireUser();
+  if (!fromUserId || fromUserId === user.id) {
+    return fail("Invalid follow request.");
+  }
+
+  const req = await prisma.followRequest.findUnique({
+    where: { fromId_toId: { fromId: fromUserId, toId: user.id } },
+    select: {
+      id: true,
+      status: true,
+      from: { select: { username: true } },
+    },
+  });
+
+  if (!req || req.status !== "PENDING") {
+    return fail("Follow request not found.");
+  }
+
+  try {
+    if (decision === "ACCEPT") {
+      await prisma.$transaction([
+        prisma.follow.upsert({
+          where: {
+            followerId_followingId: {
+              followerId: fromUserId,
+              followingId: user.id,
+            },
+          },
+          create: {
+            followerId: fromUserId,
+            followingId: user.id,
+          },
+          update: {},
+        }),
+        prisma.followRequest.delete({ where: { id: req.id } }),
+      ]);
+      await removeNotification({
+        recipientId: user.id,
+        actorId: fromUserId,
+        type: "FOLLOW_REQUEST",
+      });
+    } else {
+      await prisma.followRequest.delete({ where: { id: req.id } });
+      await removeNotification({
+        recipientId: user.id,
+        actorId: fromUserId,
+        type: "FOLLOW_REQUEST",
+      });
+    }
+  } catch (error) {
+    console.error("respondToFollowRequest failed:", error);
+    return fail("Could not process follow request right now.");
+  }
+
+  revalidatePath("/");
+  revalidatePath("/explore");
+  revalidatePath("/notifications");
+  revalidatePath(`/u/${user.username}`);
+  revalidatePath(`/u/${req.from.username}`);
+
+  return ok({ status: decision === "ACCEPT" ? "ACCEPTED" : "DECLINED" });
 }

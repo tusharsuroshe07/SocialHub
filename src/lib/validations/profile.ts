@@ -35,6 +35,7 @@ export function profileSchema(cloudName: string) {
         .optional()
         .transform((val) => (val && val.length > 0 ? val : undefined)),
       removeAvatar: z.boolean().optional(),
+      isPrivate: z.boolean().optional(),
     })
     .refine(
       (data) =>

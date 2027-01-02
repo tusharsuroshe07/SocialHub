@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
+import { canViewUserContent } from "@/lib/privacy";
 
 function getPrismaCode(error: unknown): string | null {
   if (typeof error === "object" && error !== null && "code" in error) {
@@ -27,10 +28,17 @@ export async function toggleBookmark(
 
   const post = await prisma.post.findUnique({
     where: { id: postId },
-    select: { id: true },
+    select: { id: true, authorId: true },
   });
   if (!post) {
     return fail("Post not found.");
+  }
+
+  if (post.authorId !== user.id) {
+    const allowed = await canViewUserContent(post.authorId, user.id);
+    if (!allowed) {
+      return fail("This account is private.");
+    }
   }
 
   const existing = await prisma.bookmark.findUnique({

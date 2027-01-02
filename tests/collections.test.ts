@@ -72,7 +72,7 @@ describe("Saved Collections guards", () => {
   });
 
   it("refuses saving a post into another user's collection", async () => {
-    mockPostFindUnique.mockResolvedValueOnce({ id: "post_1" });
+    mockPostFindUnique.mockResolvedValueOnce({ id: "post_1", authorId: "user_1" });
     mockCollectionFindUnique.mockResolvedValueOnce({
       id: "col_other",
       userId: "user_2",
@@ -87,7 +87,7 @@ describe("Saved Collections guards", () => {
   });
 
   it("upserts a post into an owned collection board", async () => {
-    mockPostFindUnique.mockResolvedValueOnce({ id: "post_1" });
+    mockPostFindUnique.mockResolvedValueOnce({ id: "post_1", authorId: "user_1" });
     mockCollectionFindUnique.mockResolvedValueOnce({
       id: "col_own",
       userId: "user_1",

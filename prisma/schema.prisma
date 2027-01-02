@@ -16,6 +16,13 @@ enum NotificationType {
   LIKE
   COMMENT
   FOLLOW
+  FOLLOW_REQUEST
+}
+
+enum FollowRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }
 
 model User {
@@ -28,20 +35,23 @@ model User {
   image         String?
   imagePublicId String?
   bio           String?   @db.VarChar(150)
+  isPrivate     Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  accounts  Account[]
-  sessions  Session[]
-  posts     Post[]
-  likes                 Like[]
-  bookmarks             Bookmark[]
-  collections           Collection[]
-  comments              Comment[]
-  following             Follow[]       @relation("UserFollowing")
-  followers             Follow[]       @relation("UserFollowers")
-  notificationsReceived Notification[] @relation("NotificationRecipient")
-  notificationsSent     Notification[] @relation("NotificationActor")
+  accounts               Account[]
+  sessions               Session[]
+  posts                  Post[]
+  likes                  Like[]
+  bookmarks              Bookmark[]
+  collections            Collection[]
+  comments               Comment[]
+  following              Follow[]        @relation("UserFollowing")
+  followers              Follow[]        @relation("UserFollowers")
+  followRequestsSent     FollowRequest[] @relation("FollowRequestsSent")
+  followRequestsReceived FollowRequest[] @relation("FollowRequestsReceived")
+  notificationsReceived  Notification[]  @relation("NotificationRecipient")
+  notificationsSent      Notification[]  @relation("NotificationActor")
 }
 
 // Auth.js Prisma Adapter tables (kept for optional Google/GitHub OAuth)
@@ -185,6 +195,21 @@ model Follow {
 
   @@id([followerId, followingId])
   @@index([followingId])
+}
+
+model FollowRequest {
+  id        String              @id @default(cuid())
+  fromId    String
+  toId      String
+  status    FollowRequestStatus @default(PENDING)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  from User @relation("FollowRequestsSent", fields: [fromId], references: [id], onDelete: Cascade)
+  to   User @relation("FollowRequestsReceived", fields: [toId], references: [id], onDelete: Cascade)
+
+  @@unique([fromId, toId])
+  @@index([toId, status, createdAt(sort: Desc)])
 }
 
 model Notification {

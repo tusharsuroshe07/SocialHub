@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 
-export type NotificationKind = "LIKE" | "COMMENT" | "FOLLOW";
+export type NotificationKind = "LIKE" | "COMMENT" | "FOLLOW" | "FOLLOW_REQUEST";
 
 interface CreateNotificationInput {
   recipientId: string;
@@ -11,10 +11,10 @@ interface CreateNotificationInput {
 }
 
 /**
- * Best-effort notification writer used by likes, comments, and follows.
+ * Best-effort notification writer used by likes, comments, follows, and follow requests.
  * - Never notifies a user about their own actions (`actorId === recipientId`).
- * - Deduplicates repeated LIKE / FOLLOW events from the same actor so spam
- *   toggling doesn't flood the recipient's activity feed.
+ * - Deduplicates repeated LIKE / FOLLOW / FOLLOW_REQUEST events from the same actor so
+ *   spam toggling doesn't flood the recipient's activity feed.
  * - Logs errors without breaking the primary user action.
  */
 export async function createNotification(
@@ -25,7 +25,11 @@ export async function createNotification(
   }
 
   try {
-    if (input.type === "LIKE" || input.type === "FOLLOW") {
+    if (
+      input.type === "LIKE" ||
+      input.type === "FOLLOW" ||
+      input.type === "FOLLOW_REQUEST"
+    ) {
       const existing = await prisma.notification.findFirst({
         where: {
           recipientId: input.recipientId,
@@ -54,11 +58,11 @@ export async function createNotification(
   }
 }
 
-/** Removes matching LIKE/FOLLOW notifications when a user unlikes or unfollows. */
+/** Removes matching LIKE/FOLLOW/FOLLOW_REQUEST notifications when undone or resolved. */
 export async function removeNotification(input: {
   recipientId: string;
   actorId: string;
-  type: "LIKE" | "FOLLOW";
+  type: "LIKE" | "FOLLOW" | "FOLLOW_REQUEST";
   postId?: string | null;
 }): Promise<void> {
   if (!input.recipientId || input.actorId === input.recipientId) {

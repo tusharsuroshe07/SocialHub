@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { fail, ok, zodFieldErrors, type ActionResult } from "@/lib/action-result";
 import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { canViewUserContent } from "@/lib/privacy";
 import type { CommentDTO } from "@/lib/queries/comments";
 import { isPostLocked } from "@/lib/time-capsule";
 import { commentSchema } from "@/lib/validations/comment";
@@ -35,9 +36,15 @@ export async function createComment(
     return fail("Post not found.");
   }
 
-  // Prevent commenting on someone else's locked time capsule before it opens.
-  if (post.authorId !== user.id && isPostLocked(post.unlockAt)) {
-    return fail("This time capsule is still locked.");
+  // Prevent commenting on someone else's private post or locked time capsule.
+  if (post.authorId !== user.id) {
+    if (isPostLocked(post.unlockAt)) {
+      return fail("This time capsule is still locked.");
+    }
+    const allowed = await canViewUserContent(post.authorId, user.id);
+    if (!allowed) {
+      return fail("This account is private.");
+    }
   }
 
   const created = await prisma.comment.create({

@@ -16,6 +16,10 @@ const {
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/auth", () => ({ requireUser: mockRequireUser }));
+vi.mock("@/lib/privacy", () => ({
+  canViewUserContent: vi.fn().mockResolvedValue(true),
+  visibleAuthorWhere: () => ({ OR: [{ isPrivate: false }] }),
+}));
 vi.mock("@/lib/notifications", () => ({
   createNotification: vi.fn(),
   removeNotification: vi.fn(),

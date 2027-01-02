@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Loader2, Search, Users } from "lucide-react";
+import { Loader2, Lock, Search, Users } from "lucide-react";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -129,8 +129,14 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
                     size="md"
                   />
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
+                    <p className="inline-flex items-center gap-1 truncate text-sm font-semibold">
                       {user.username}
+                      {user.isPrivate ? (
+                        <Lock
+                          aria-label="Private account"
+                          className="size-3.5 text-muted-foreground"
+                        />
+                      ) : null}
                     </p>
                     {user.name ? (
                       <p className="truncate text-xs text-muted-foreground">
@@ -144,6 +150,7 @@ export function SearchUsersClient({ initialSuggested }: SearchUsersClientProps) 
                   <FollowButton
                     targetUserId={user.id}
                     initialFollowing={user.isFollowing}
+                    initialRequested={user.isRequested}
                     size="sm"
                   />
                 ) : null}

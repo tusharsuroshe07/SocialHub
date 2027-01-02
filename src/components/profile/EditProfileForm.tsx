@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   MediaUploader,
@@ -26,6 +27,7 @@ interface EditProfileFormProps {
     username: string;
     bio: string;
     image: string | null;
+    isPrivate: boolean;
   };
 }
 
@@ -41,6 +43,7 @@ export function EditProfileForm({
     null
   );
   const [removeAvatar, setRemoveAvatar] = React.useState(false);
+  const [isPrivate, setIsPrivate] = React.useState(initialProfile.isPrivate);
 
   const {
     register,
@@ -67,6 +70,7 @@ export function EditProfileForm({
       name: values.name,
       username: values.username,
       bio: values.bio,
+      isPrivate,
       ...(avatarUpload
         ? {
             image: avatarUpload.mediaUrl,
@@ -183,6 +187,29 @@ export function EditProfileForm({
             {errors.bio ? (
               <p className="text-xs text-destructive">{errors.bio.message}</p>
             ) : null}
+          </div>
+
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-border bg-muted/35 p-4">
+            <div className="space-y-0.5">
+              <p className="flex items-center gap-1.5 text-sm font-medium">
+                <Lock className="size-4 text-muted-foreground" />
+                Private account
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Only approved followers can see your posts, followers, and
+                following lists. Switching back to public auto-accepts pending
+                requests.
+              </p>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={isPrivate ? "default" : "outline"}
+              disabled={isSubmitting}
+              onClick={() => setIsPrivate((prev) => !prev)}
+            >
+              {isPrivate ? "Private" : "Public"}
+            </Button>
           </div>
 
           <div className="flex justify-end gap-2">

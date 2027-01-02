@@ -30,12 +30,14 @@ export async function updateProfile(
     return fail("Please fix the highlighted fields.", zodFieldErrors(parsed.error.issues));
   }
 
-  const { name, username, bio, image, imagePublicId, removeAvatar } = parsed.data;
+  const { name, username, bio, image, imagePublicId, removeAvatar, isPrivate } =
+    parsed.data;
 
-  // Read existing avatar ID so we can delete it from Cloudinary after replacement or removal.
+  // Read existing avatar ID and privacy flag so we can clean up replaced avatars
+  // and auto-accept pending follow requests when switching Private -> Public.
   const existing = await prisma.user.findUnique({
     where: { id: user.id },
-    select: { imagePublicId: true },
+    select: { imagePublicId: true, isPrivate: true },
   });
 
   // Check if another user already owns the requested username (case-insensitive).
@@ -53,6 +55,8 @@ export async function updateProfile(
     });
   }
 
+  const nextIsPrivate = isPrivate ?? existing?.isPrivate ?? false;
+
   try {
     await prisma.user.update({
       where: { id: user.id },
@@ -60,6 +64,7 @@ export async function updateProfile(
         name,
         username,
         bio: bio ?? null,
+        isPrivate: nextIsPrivate,
         ...(removeAvatar
           ? { image: null, imagePublicId: null }
           : image !== undefined
@@ -67,6 +72,37 @@ export async function updateProfile(
             : {}),
       },
     });
+
+    // When switching Private -> Public, accept any pending follow requests automatically.
+    if (existing?.isPrivate && !nextIsPrivate) {
+      const pending = await prisma.followRequest.findMany({
+        where: { toId: user.id, status: "PENDING" },
+        select: { fromId: true },
+      });
+
+      if (pending.length > 0) {
+        await prisma.$transaction([
+          ...pending.map((req) =>
+            prisma.follow.upsert({
+              where: {
+                followerId_followingId: {
+                  followerId: req.fromId,
+                  followingId: user.id,
+                },
+              },
+              create: { followerId: req.fromId, followingId: user.id },
+              update: {},
+            })
+          ),
+          prisma.followRequest.deleteMany({
+            where: { toId: user.id, status: "PENDING" },
+          }),
+          prisma.notification.deleteMany({
+            where: { recipientId: user.id, type: "FOLLOW_REQUEST" },
+          }),
+        ]);
+      }
+    }
   } catch (error) {
     if (isUniqueUsernameError(error)) {
       return fail("This username is already taken.", {
@@ -87,6 +123,8 @@ export async function updateProfile(
 
   // Refresh affected Server Component caches (including old and new profile URLs).
   revalidatePath("/");
+  revalidatePath("/explore");
+  revalidatePath("/notifications");
   revalidatePath("/settings/profile");
   revalidatePath(`/u/${user.username}`);
   revalidatePath(`/u/${username}`);

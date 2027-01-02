@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Settings } from "lucide-react";
+import { Lock, Settings } from "lucide-react";
 import { ConnectionsDialog } from "@/components/profile/ConnectionsDialog";
 import { FollowButton } from "@/components/profile/FollowButton";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -23,6 +23,9 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
   );
   const [openList, setOpenList] = React.useState<ConnectionType | null>(null);
 
+  const canBrowseConnections =
+    !profile.isPrivate || profile.isOwner || profile.isFollowing;
+
   // Only adjust the header's following count when the owner toggles follows inside their own list.
   function handleConnectionFollowChange(following: boolean) {
     if (!profile.isOwner || openList !== "following") return;
@@ -42,8 +45,14 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
 
       <div className="flex-1 space-y-4 text-center sm:text-left">
         <div className="flex flex-col items-center gap-3 sm:flex-row sm:gap-4">
-          <h1 className="text-xl font-semibold tracking-tight">
+          <h1 className="inline-flex items-center gap-1.5 text-xl font-semibold tracking-tight">
             {profile.username}
+            {profile.isPrivate ? (
+              <Lock
+                aria-label="Private account"
+                className="size-4 text-muted-foreground"
+              />
+            ) : null}
           </h1>
 
           {profile.isOwner ? (
@@ -63,6 +72,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
             <FollowButton
               targetUserId={profile.id}
               initialFollowing={profile.isFollowing}
+              initialRequested={profile.isRequested}
               size="sm"
               onFollowChange={(_, count) => setFollowersCount(count)}
             />
@@ -76,24 +86,41 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
               {profile.postsCount === 1 ? "post" : "posts"}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setOpenList("followers")}
-            className="cursor-pointer rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="font-semibold">{followersCount}</span>{" "}
-            <span className="text-muted-foreground">
-              {followersCount === 1 ? "follower" : "followers"}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setOpenList("following")}
-            className="cursor-pointer rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <span className="font-semibold">{followingCount}</span>{" "}
-            <span className="text-muted-foreground">following</span>
-          </button>
+          {canBrowseConnections ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setOpenList("followers")}
+                className="cursor-pointer rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="font-semibold">{followersCount}</span>{" "}
+                <span className="text-muted-foreground">
+                  {followersCount === 1 ? "follower" : "followers"}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenList("following")}
+                className="cursor-pointer rounded-sm transition-opacity hover:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="font-semibold">{followingCount}</span>{" "}
+                <span className="text-muted-foreground">following</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <div>
+                <span className="font-semibold">{followersCount}</span>{" "}
+                <span className="text-muted-foreground">
+                  {followersCount === 1 ? "follower" : "followers"}
+                </span>
+              </div>
+              <div>
+                <span className="font-semibold">{followingCount}</span>{" "}
+                <span className="text-muted-foreground">following</span>
+              </div>
+            </>
+          )}
         </div>
 
         <div className="space-y-1 text-sm">
